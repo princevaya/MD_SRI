@@ -12,6 +12,61 @@ import (
 	"mdsri-engine/internal/models"
 )
 
+// MapSeverityAndScore resolves the numeric severity, severity band, and multiplier for a finding.
+func MapSeverityAndScore(rawSeverity string, parsedScore *float64, cfg *models.Config) (models.Severity, float64, float64) {
+	var score float64
+	var band models.Severity
+
+	if parsedScore != nil && *parsedScore >= 0.0 {
+		score = *parsedScore
+		// Classify band from numeric score based on configured boundaries
+		if score >= cfg.SeverityBoundaries.Critical {
+			band = models.SeverityCritical
+		} else if score >= cfg.SeverityBoundaries.High {
+			band = models.SeverityHigh
+		} else if score >= cfg.SeverityBoundaries.Medium {
+			band = models.SeverityMedium
+		} else {
+			band = models.SeverityLow
+		}
+	} else {
+		// Use severity string to map to default score and band
+		switch strings.ToUpper(rawSeverity) {
+		case "CRITICAL":
+			band = models.SeverityCritical
+			score = cfg.DefaultNumericSeverities.Critical
+		case "HIGH":
+			band = models.SeverityHigh
+			score = cfg.DefaultNumericSeverities.High
+		case "MEDIUM", "MED":
+			band = models.SeverityMedium
+			score = cfg.DefaultNumericSeverities.Medium
+		case "LOW", "UNKNOWN":
+			band = models.SeverityLow
+			score = cfg.DefaultNumericSeverities.Low
+		default:
+			log.Warn().Str("severity", rawSeverity).Msg("Unknown severity, defaulting to LOW")
+			band = models.SeverityLow
+			score = cfg.DefaultNumericSeverities.Low
+		}
+	}
+
+	// Resolve multiplier based on weights configuration
+	var mult float64
+	switch band {
+	case models.SeverityCritical:
+		mult = cfg.SeverityWeights.Critical
+	case models.SeverityHigh:
+		mult = cfg.SeverityWeights.High
+	case models.SeverityMedium:
+		mult = cfg.SeverityWeights.Medium
+	case models.SeverityLow:
+		mult = cfg.SeverityWeights.Low
+	}
+
+	return band, score, mult
+}
+
 // SonarQube JSON schema mapping
 type sonarIssue struct {
 	Key       string `json:"key"`
@@ -27,54 +82,70 @@ type sonarResponse struct {
 }
 
 // ParseSonarQubeBytes parses SonarQube JSON issues from raw bytes.
-func ParseSonarQubeBytes(data []byte) (*models.ToolReport, error) {
+func ParseSonarQubeBytes(data []byte, cfg *models.Config) (*models.ToolReport, error) {
 	var resp sonarResponse
 	if err := json.Unmarshal(data, &resp); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal SonarQube JSON: %w", err)
 	}
 
 	report := &models.ToolReport{
-		ToolName: "SonarQube",
-		Category: "SAST",
-		Findings: make([]models.Finding, 0),
+		ToolName:   "SonarQube",
+		Category:   "SAST",
+		Findings:   make([]models.Finding, 0),
+		ScanStatus: models.ScanStatusSuccess,
 	}
 
 	for _, issue := range resp.Issues {
-		var sev models.Severity
+		// Translate SonarQube labels to standard severity bands
+		var stdSev string
 		switch strings.ToUpper(issue.Severity) {
 		case "BLOCKER":
-			sev = models.SeverityCritical
-			report.Counts.Critical++
+			stdSev = "CRITICAL"
 		case "CRITICAL":
-			sev = models.SeverityHigh
-			report.Counts.High++
+			stdSev = "HIGH"
 		case "MAJOR":
-			sev = models.SeverityMedium
-			report.Counts.Medium++
+			stdSev = "MEDIUM"
 		case "MINOR", "INFO":
-			sev = models.SeverityLow
-			report.Counts.Low++
+			stdSev = "LOW"
 		default:
-			log.Warn().Str("severity", issue.Severity).Msg("Unknown SonarQube severity, defaulting to SeverityLow")
-			sev = models.SeverityLow
+			log.Warn().Str("severity", issue.Severity).Msg("Unknown SonarQube severity, defaulting to LOW")
+			stdSev = "LOW"
+		}
+
+		band, score, mult := MapSeverityAndScore(stdSev, nil, cfg)
+
+		switch band {
+		case models.SeverityCritical:
+			report.Counts.Critical++
+		case models.SeverityHigh:
+			report.Counts.High++
+		case models.SeverityMedium:
+			report.Counts.Medium++
+		case models.SeverityLow:
 			report.Counts.Low++
 		}
 
 		report.Findings = append(report.Findings, models.Finding{
-			ID:          issue.Key,
-			Title:       issue.Rule,
-			Description: issue.Message,
-			Severity:    sev,
-			Component:   issue.Component,
-			Source:      issue.Type,
+			ID:                 issue.Key,
+			Title:              issue.Rule,
+			Description:        issue.Message,
+			Severity:           band,
+			NumericSeverity:    score,
+			SeverityMultiplier: mult,
+			Component:          issue.Component,
+			Source:             issue.Type,
 		})
+	}
+
+	if len(resp.Issues) == 0 {
+		report.ScanStatus = models.ScanStatusEmptyValidReport
 	}
 
 	return report, nil
 }
 
 // ParseSonarQube parses SonarQube JSON issues file.
-func ParseSonarQube(path string) (*models.ToolReport, error) {
+func ParseSonarQube(path string, cfg *models.Config) (*models.ToolReport, error) {
 	file, err := os.Open(path)
 	if err != nil {
 		return nil, fmt.Errorf("failed to open SonarQube report: %w", err)
@@ -86,14 +157,22 @@ func ParseSonarQube(path string) (*models.ToolReport, error) {
 		return nil, fmt.Errorf("failed to read SonarQube report: %w", err)
 	}
 
-	return ParseSonarQubeBytes(data)
+	return ParseSonarQubeBytes(data, cfg)
 }
 
 // OWASP Dependency Check JSON schema mapping
+type depCvssV3 struct {
+	BaseScore float64 `json:"baseScore"`
+}
+type depCvssV2 struct {
+	Score float64 `json:"score"`
+}
 type depVulnerability struct {
-	Name        string `json:"name"`
-	Severity    string `json:"severity"`
-	Description string `json:"description"`
+	Name        string     `json:"name"`
+	Severity    string     `json:"severity"`
+	Description string     `json:"description"`
+	CvssV3      *depCvssV3 `json:"cvssv3"`
+	CvssV2      *depCvssV2 `json:"cvssv2"`
 }
 
 type depDependency struct {
@@ -107,9 +186,11 @@ type depResponse struct {
 
 // OWASP Dependency Check XML schema mapping
 type xmlVulnerability struct {
-	Name        string `xml:"name"`
-	Severity    string `xml:"severity"`
-	Description string `xml:"description"`
+	Name        string  `xml:"name"`
+	Severity    string  `xml:"severity"`
+	Description string  `xml:"description"`
+	CvssV3Score float64 `xml:"cvssV3>baseScore"`
+	CvssV2Score float64 `xml:"cvssV2>score"`
 }
 
 type xmlDependency struct {
@@ -136,67 +217,80 @@ func getFirstNonWhitespace(data []byte) byte {
 }
 
 // ParseDependencyCheckJSONBytes parses OWASP Dependency Check JSON from raw bytes.
-func ParseDependencyCheckJSONBytes(data []byte) (*models.ToolReport, error) {
+func ParseDependencyCheckJSONBytes(data []byte, cfg *models.Config) (*models.ToolReport, error) {
 	var resp depResponse
 	if err := json.Unmarshal(data, &resp); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal Dependency Check JSON: %w", err)
 	}
 
 	report := &models.ToolReport{
-		ToolName: "OWASP Dependency Check",
-		Category: "SCA",
-		Findings: make([]models.Finding, 0),
+		ToolName:   "OWASP Dependency Check",
+		Category:   "SCA",
+		Findings:   make([]models.Finding, 0),
+		ScanStatus: models.ScanStatusSuccess,
 	}
 
+	totalVulns := 0
 	for _, dep := range resp.Dependencies {
 		for _, vuln := range dep.Vulnerabilities {
-			var sev models.Severity
-			switch strings.ToUpper(vuln.Severity) {
-			case "CRITICAL":
-				sev = models.SeverityCritical
+			totalVulns++
+			var cvssScore *float64
+			if vuln.CvssV3 != nil && vuln.CvssV3.BaseScore > 0 {
+				v := vuln.CvssV3.BaseScore
+				cvssScore = &v
+			} else if vuln.CvssV2 != nil && vuln.CvssV2.Score > 0 {
+				v := vuln.CvssV2.Score
+				cvssScore = &v
+			}
+
+			band, score, mult := MapSeverityAndScore(vuln.Severity, cvssScore, cfg)
+
+			switch band {
+			case models.SeverityCritical:
 				report.Counts.Critical++
-			case "HIGH":
-				sev = models.SeverityHigh
+			case models.SeverityHigh:
 				report.Counts.High++
-			case "MEDIUM":
-				sev = models.SeverityMedium
+			case models.SeverityMedium:
 				report.Counts.Medium++
-			case "LOW":
-				sev = models.SeverityLow
-				report.Counts.Low++
-			default:
-				log.Warn().Str("severity", vuln.Severity).Msg("Unknown Dependency Check JSON severity, defaulting to SeverityLow")
-				sev = models.SeverityLow
+			case models.SeverityLow:
 				report.Counts.Low++
 			}
 
 			report.Findings = append(report.Findings, models.Finding{
-				ID:          vuln.Name,
-				Title:       vuln.Name,
-				Description: vuln.Description,
-				Severity:    sev,
-				Component:   dep.FileName,
-				Source:      "Dependency",
+				ID:                 vuln.Name,
+				Title:              vuln.Name,
+				Description:        vuln.Description,
+				Severity:           band,
+				NumericSeverity:    score,
+				SeverityMultiplier: mult,
+				Component:          dep.FileName,
+				Source:             "Dependency",
 			})
 		}
+	}
+
+	if totalVulns == 0 {
+		report.ScanStatus = models.ScanStatusEmptyValidReport
 	}
 
 	return report, nil
 }
 
 // ParseDependencyCheckXMLBytes parses OWASP Dependency Check XML from raw bytes.
-func ParseDependencyCheckXMLBytes(data []byte) (*models.ToolReport, error) {
+func ParseDependencyCheckXMLBytes(data []byte, cfg *models.Config) (*models.ToolReport, error) {
 	var analysis xmlAnalysis
 	if err := xml.Unmarshal(data, &analysis); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal Dependency Check XML: %w", err)
 	}
 
 	report := &models.ToolReport{
-		ToolName: "OWASP Dependency Check",
-		Category: "SCA",
-		Findings: make([]models.Finding, 0),
+		ToolName:   "OWASP Dependency Check",
+		Category:   "SCA",
+		Findings:   make([]models.Finding, 0),
+		ScanStatus: models.ScanStatusSuccess,
 	}
 
+	totalVulns := 0
 	for _, dep := range analysis.Dependencies {
 		component := dep.PackagePath
 		if component == "" {
@@ -204,53 +298,71 @@ func ParseDependencyCheckXMLBytes(data []byte) (*models.ToolReport, error) {
 		}
 
 		for _, vuln := range dep.Vulnerabilities {
-			var sev models.Severity
+			totalVulns++
+			var cvssScore *float64
+			if vuln.CvssV3Score > 0 {
+				v := vuln.CvssV3Score
+				cvssScore = &v
+			} else if vuln.CvssV2Score > 0 {
+				v := vuln.CvssV2Score
+				cvssScore = &v
+			}
+
+			// Map low and unknown xml severities standardly
+			var rawSev string
 			switch strings.ToUpper(vuln.Severity) {
-			case "CRITICAL":
-				sev = models.SeverityCritical
-				report.Counts.Critical++
-			case "HIGH":
-				sev = models.SeverityHigh
-				report.Counts.High++
-			case "MEDIUM":
-				sev = models.SeverityMedium
-				report.Counts.Medium++
 			case "LOW", "UNKNOWN":
-				sev = models.SeverityLow
-				report.Counts.Low++
+				rawSev = "LOW"
 			default:
-				log.Warn().Str("severity", vuln.Severity).Msg("Unknown Dependency Check XML severity, defaulting to SeverityLow")
-				sev = models.SeverityLow
+				rawSev = vuln.Severity
+			}
+
+			band, score, mult := MapSeverityAndScore(rawSev, cvssScore, cfg)
+
+			switch band {
+			case models.SeverityCritical:
+				report.Counts.Critical++
+			case models.SeverityHigh:
+				report.Counts.High++
+			case models.SeverityMedium:
+				report.Counts.Medium++
+			case models.SeverityLow:
 				report.Counts.Low++
 			}
 
 			report.Findings = append(report.Findings, models.Finding{
-				ID:          vuln.Name,
-				Title:       vuln.Name,
-				Description: vuln.Description,
-				Severity:    sev,
-				Component:   component,
-				Source:      "Dependency",
+				ID:                 vuln.Name,
+				Title:              vuln.Name,
+				Description:        vuln.Description,
+				Severity:           band,
+				NumericSeverity:    score,
+				SeverityMultiplier: mult,
+				Component:          component,
+				Source:             "Dependency",
 			})
 		}
+	}
+
+	if totalVulns == 0 {
+		report.ScanStatus = models.ScanStatusEmptyValidReport
 	}
 
 	return report, nil
 }
 
 // ParseDependencyCheckBytes auto-detects and parses OWASP Dependency Check JSON or XML from raw bytes.
-func ParseDependencyCheckBytes(data []byte) (*models.ToolReport, error) {
+func ParseDependencyCheckBytes(data []byte, cfg *models.Config) (*models.ToolReport, error) {
 	first := getFirstNonWhitespace(data)
 	if first == '{' || first == '[' {
-		return ParseDependencyCheckJSONBytes(data)
+		return ParseDependencyCheckJSONBytes(data, cfg)
 	} else if first == '<' {
-		return ParseDependencyCheckXMLBytes(data)
+		return ParseDependencyCheckXMLBytes(data, cfg)
 	}
 	return nil, fmt.Errorf("unknown dependency check report format: starting byte '%c'", first)
 }
 
 // ParseDependencyCheck parses OWASP Dependency Check JSON file.
-func ParseDependencyCheck(path string) (*models.ToolReport, error) {
+func ParseDependencyCheck(path string, cfg *models.Config) (*models.ToolReport, error) {
 	file, err := os.Open(path)
 	if err != nil {
 		return nil, fmt.Errorf("failed to open Dependency Check report: %w", err)
@@ -262,16 +374,21 @@ func ParseDependencyCheck(path string) (*models.ToolReport, error) {
 		return nil, fmt.Errorf("failed to read Dependency Check report: %w", err)
 	}
 
-	return ParseDependencyCheckBytes(data)
+	return ParseDependencyCheckBytes(data, cfg)
 }
 
 // Trivy JSON schema mapping
+type trivyCvssData struct {
+	V3Score float64 `json:"V3Score"`
+	V2Score float64 `json:"V2Score"`
+}
 type trivyVulnerability struct {
-	VulnerabilityID string `json:"VulnerabilityID"`
-	PkgName         string `json:"PkgName"`
-	Severity        string `json:"Severity"`
-	Title           string `json:"Title"`
-	Description     string `json:"Description"`
+	VulnerabilityID string                   `json:"VulnerabilityID"`
+	PkgName         string                   `json:"PkgName"`
+	Severity        string                   `json:"Severity"`
+	Title           string                   `json:"Title"`
+	Description     string                   `json:"Description"`
+	CVSS            map[string]trivyCvssData `json:"CVSS"`
 }
 
 type trivyResult struct {
@@ -283,38 +400,66 @@ type trivyResponse struct {
 	Results []trivyResult `json:"Results"`
 }
 
+// Extract Trivy CVSS score prioritizing NVD, then GHSA, then RedHat.
+func extractTrivyCVSS(cvss map[string]trivyCvssData) *float64 {
+	if cvss == nil {
+		return nil
+	}
+	sources := []string{"nvd", "ghsa", "redhat"}
+	for _, src := range sources {
+		if data, ok := cvss[src]; ok {
+			if data.V3Score > 0 {
+				v := data.V3Score
+				return &v
+			}
+			if data.V2Score > 0 {
+				v := data.V2Score
+				return &v
+			}
+		}
+	}
+	for _, data := range cvss {
+		if data.V3Score > 0 {
+			v := data.V3Score
+			return &v
+		}
+		if data.V2Score > 0 {
+			v := data.V2Score
+			return &v
+		}
+	}
+	return nil
+}
+
 // ParseTrivyBytes parses Trivy JSON from raw bytes.
-func ParseTrivyBytes(data []byte) (*models.ToolReport, error) {
+func ParseTrivyBytes(data []byte, cfg *models.Config) (*models.ToolReport, error) {
 	var resp trivyResponse
 	if err := json.Unmarshal(data, &resp); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal Trivy JSON: %w", err)
 	}
 
 	report := &models.ToolReport{
-		ToolName: "Trivy",
-		Category: "Container",
-		Findings: make([]models.Finding, 0),
+		ToolName:   "Trivy",
+		Category:   "Container",
+		Findings:   make([]models.Finding, 0),
+		ScanStatus: models.ScanStatusSuccess,
 	}
 
+	totalVulns := 0
 	for _, result := range resp.Results {
 		for _, vuln := range result.Vulnerabilities {
-			var sev models.Severity
-			switch strings.ToUpper(vuln.Severity) {
-			case "CRITICAL":
-				sev = models.SeverityCritical
+			totalVulns++
+			cvssScore := extractTrivyCVSS(vuln.CVSS)
+			band, score, mult := MapSeverityAndScore(vuln.Severity, cvssScore, cfg)
+
+			switch band {
+			case models.SeverityCritical:
 				report.Counts.Critical++
-			case "HIGH":
-				sev = models.SeverityHigh
+			case models.SeverityHigh:
 				report.Counts.High++
-			case "MEDIUM":
-				sev = models.SeverityMedium
+			case models.SeverityMedium:
 				report.Counts.Medium++
-			case "LOW":
-				sev = models.SeverityLow
-				report.Counts.Low++
-			default:
-				log.Warn().Str("severity", vuln.Severity).Msg("Unknown Trivy severity, defaulting to SeverityLow")
-				sev = models.SeverityLow
+			case models.SeverityLow:
 				report.Counts.Low++
 			}
 
@@ -324,21 +469,27 @@ func ParseTrivyBytes(data []byte) (*models.ToolReport, error) {
 			}
 
 			report.Findings = append(report.Findings, models.Finding{
-				ID:          vuln.VulnerabilityID,
-				Title:       title,
-				Description: vuln.Description,
-				Severity:    sev,
-				Component:   result.Target,
-				Source:      vuln.PkgName,
+				ID:                 vuln.VulnerabilityID,
+				Title:              title,
+				Description:        vuln.Description,
+				Severity:           band,
+				NumericSeverity:    score,
+				SeverityMultiplier: mult,
+				Component:          result.Target,
+				Source:             vuln.PkgName,
 			})
 		}
+	}
+
+	if totalVulns == 0 {
+		report.ScanStatus = models.ScanStatusEmptyValidReport
 	}
 
 	return report, nil
 }
 
 // ParseTrivy parses Trivy JSON file.
-func ParseTrivy(path string) (*models.ToolReport, error) {
+func ParseTrivy(path string, cfg *models.Config) (*models.ToolReport, error) {
 	file, err := os.Open(path)
 	if err != nil {
 		return nil, fmt.Errorf("failed to open Trivy report: %w", err)
@@ -350,5 +501,5 @@ func ParseTrivy(path string) (*models.ToolReport, error) {
 		return nil, fmt.Errorf("failed to read Trivy report: %w", err)
 	}
 
-	return ParseTrivyBytes(data)
+	return ParseTrivyBytes(data, cfg)
 }

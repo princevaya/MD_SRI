@@ -17,6 +17,7 @@ import (
 	"mdsri-engine/internal/parser"
 	"mdsri-engine/internal/evaluator"
 	"mdsri-engine/internal/utils"
+	"mdsri-engine/internal/history"
 )
 
 var (
@@ -24,7 +25,7 @@ var (
 	resultMutex  sync.RWMutex
 )
 
-// EvaluateRequest represents the old POST JSON payload fallback
+// EvaluateRequest represents the POST JSON payload fallback
 type EvaluateRequest struct {
 	Project     string `json:"project"`
 	Build       string `json:"build"`
@@ -32,6 +33,10 @@ type EvaluateRequest struct {
 	Sonar       string `json:"sonar"`
 	Dependency  string `json:"dependency"`
 	Trivy       string `json:"trivy"`
+	Repository  string `json:"repository"`
+	Commit      string `json:"commit"`
+	Branch      string `json:"branch"`
+	CommitDate  string `json:"commit_date"`
 }
 
 // init sets up defaults for latest result
@@ -47,7 +52,7 @@ func init() {
 }
 
 // StartServer starts the Fiber v2 REST API server
-func StartServer(port int, configPath string) error {
+func StartServer(port int, configPath string, historyService *history.Service) error {
 	// Verify config loads before launching
 	cfg, err := utils.LoadConfig(configPath)
 	if err != nil {
@@ -99,6 +104,8 @@ func StartServer(port int, configPath string) error {
 	app.Post("/evaluate", func(c *fiber.Ctx) error {
 		var project, envName, buildID string
 		var sonarRep, depRep, trivyRep *models.ToolReport
+		var sonarBytes, depBytes, trivyBytes []byte
+		var repoMetadata models.RepoMetadata
 
 		contentType := c.Get(fiber.HeaderContentType)
 
@@ -118,6 +125,13 @@ func StartServer(port int, configPath string) error {
 				return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
 					"error": "Parsing local file paths via JSON request is disabled for security. Please upload reports using multipart/form-data.",
 				})
+			}
+
+			repoMetadata = models.RepoMetadata{
+				Repository: stringPtr(req.Repository),
+				CommitHash: stringPtr(req.Commit),
+				Branch:     stringPtr(req.Branch),
+				CommitDate: stringPtr(req.CommitDate),
 			}
 		} else {
 			// Production pipeline: Parse multipart form uploads (curl -F)
@@ -139,7 +153,8 @@ func StartServer(port int, configPath string) error {
 					log.Error().Err(err).Msg("Failed to read uploaded sonar report")
 					return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": fmt.Sprintf("Failed to read sonar file: %v", err)})
 				}
-				sonarRep, err = parser.ParseSonarQubeBytes(data)
+				sonarBytes = data
+				sonarRep, err = parser.ParseSonarQubeBytes(data, cfg)
 				if err != nil {
 					log.Error().Err(err).Msg("SonarQube upload parse error")
 					return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": fmt.Sprintf("SonarQube parser error: %v", err)})
@@ -160,7 +175,8 @@ func StartServer(port int, configPath string) error {
 					log.Error().Err(err).Msg("Failed to read uploaded dependency report")
 					return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": fmt.Sprintf("Failed to read dependency file: %v", err)})
 				}
-				depRep, err = parser.ParseDependencyCheckBytes(data)
+				depBytes = data
+				depRep, err = parser.ParseDependencyCheckBytes(data, cfg)
 				if err != nil {
 					log.Error().Err(err).Msg("Dependency Check upload parse error")
 					return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": fmt.Sprintf("Dependency Check parser error: %v", err)})
@@ -181,11 +197,19 @@ func StartServer(port int, configPath string) error {
 					log.Error().Err(err).Msg("Failed to read uploaded trivy report")
 					return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": fmt.Sprintf("Failed to read trivy file: %v", err)})
 				}
-				trivyRep, err = parser.ParseTrivyBytes(data)
+				trivyBytes = data
+				trivyRep, err = parser.ParseTrivyBytes(data, cfg)
 				if err != nil {
 					log.Error().Err(err).Msg("Trivy upload parse error")
 					return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": fmt.Sprintf("Trivy parser error: %v", err)})
 				}
+			}
+
+			repoMetadata = models.RepoMetadata{
+				Repository: stringPtr(c.FormValue("repository")),
+				CommitHash: stringPtr(c.FormValue("commit")),
+				Branch:     stringPtr(c.FormValue("branch")),
+				CommitDate: stringPtr(c.FormValue("commit-date")),
 			}
 		}
 
@@ -199,13 +223,25 @@ func StartServer(port int, configPath string) error {
 
 		// Setup default reports if files were not provided
 		if sonarRep == nil {
-			sonarRep = &models.ToolReport{ToolName: "SonarQube", Category: "SAST"}
+			sonarRep = &models.ToolReport{
+				ToolName:   "SonarQube",
+				Category:   "SAST",
+				ScanStatus: models.ScanStatusMissing,
+			}
 		}
 		if depRep == nil {
-			depRep = &models.ToolReport{ToolName: "OWASP Dependency Check", Category: "SCA"}
+			depRep = &models.ToolReport{
+				ToolName:   "OWASP Dependency Check",
+				Category:   "SCA",
+				ScanStatus: models.ScanStatusMissing,
+			}
 		}
 		if trivyRep == nil {
-			trivyRep = &models.ToolReport{ToolName: "Trivy", Category: "Container"}
+			trivyRep = &models.ToolReport{
+				ToolName:   "Trivy",
+				Category:   "Container",
+				ScanStatus: models.ScanStatusMissing,
+			}
 		}
 
 		log.Info().
@@ -215,12 +251,13 @@ func StartServer(port int, configPath string) error {
 			Msg("Starting policy evaluation")
 
 		// Evaluate policy
-		// Evaluate policy
+		start := time.Now()
 		result, err := evaluator.EvaluatePolicy(project, envName, sonarRep, depRep, trivyRep, cfg)
 		if err != nil {
 			log.Error().Err(err).Msg("Failed to evaluate policy")
 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": err.Error()})
 		}
+		result.ExecutionTimeMs = time.Since(start).Milliseconds()
 
 		// Save the build ID in result
 		result.Build = buildID
@@ -234,6 +271,9 @@ func StartServer(port int, configPath string) error {
 		if err := writeJSONReport(result); err != nil {
 			log.Error().Err(err).Msg("Failed to save JSON report to output/")
 		}
+
+		// Save evaluation telemetry (Feature 3 & 7)
+		historyService.SaveEvaluation(result, repoMetadata, cfg.CategoryWeights, sonarBytes, depBytes, trivyBytes)
 
 		log.Info().
 			Str("decision", result.Decision).
@@ -250,6 +290,7 @@ func StartServer(port int, configPath string) error {
 			Threshold:    result.Threshold,
 			Reason:       result.Reason,
 			Metrics:      result.Metrics,
+			ScanStatus:   result.ScanStatus,
 		}
 
 		slackEnabled := cfg.SlackEnabled
@@ -287,4 +328,11 @@ func SetLatestResult(result *models.EvaluationResult) {
 	resultMutex.Lock()
 	latestResult = result
 	resultMutex.Unlock()
+}
+
+func stringPtr(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
 }

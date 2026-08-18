@@ -2,7 +2,7 @@
   "project": "Test Graceful Slack",
   "build": "test-build-1",
   "environment": "production",
-  "timestamp": "2026-07-31T19:54:41.2854506+05:30",
+  "timestamp": "2026-08-18T13:07:46.9091944+05:30",
   "sonar_report": {
     "tool_name": "SonarQube",
     "category": "SAST",
@@ -12,7 +12,8 @@
       "medium": 0,
       "low": 0
     },
-    "score": 0
+    "score": 0,
+    "scan_status": "MISSING"
   },
   "dependency_report": {
     "tool_name": "OWASP Dependency Check",
@@ -23,7 +24,8 @@
       "medium": 0,
       "low": 0
     },
-    "score": 0
+    "score": 0,
+    "scan_status": "MISSING"
   },
   "trivy_report": {
     "tool_name": "Trivy",
@@ -34,12 +36,13 @@
       "medium": 0,
       "low": 0
     },
-    "score": 0
+    "score": 0,
+    "scan_status": "MISSING"
   },
   "overall_score": 0,
   "threshold": 8,
   "decision": "PASS",
-  "reason": "Overall MD-SRI score (0.00) is within production threshold (8.00).",
+  "reason": "PASS: Overall MD-SRI score (0.00) is within production threshold (8.00).",
   "calculation_details": {
     "sast_score": 0,
     "sca_score": 0,
@@ -47,7 +50,9 @@
     "sast_weighted": 0,
     "sca_weighted": 0,
     "container_weighted": 0,
-    "formula": "MD-SRI = (SAST Score [0.00] * Weight [0.30]) + (SCA Score [0.00] * Weight [0.30]) + (Container Score [0.00] * Weight [0.40]) = 0.0000"
+    "formula": "MD-SRI = (SAST Score [0.00] * Weight [0.30]) + (SCA Score [0.00] * Weight [0.30]) + (Container Score [0.00] * Weight [0.40]) = 0.0000",
+    "veto_redundancy_delta": 10.799999999999999,
+    "veto_redundant": true
   },
   "veto_triggered": false,
   "metrics": {
@@ -60,5 +65,11 @@
       "medium": 0,
       "low": 0
     }
+  },
+  "execution_time_ms": 0,
+  "scan_status": {
+    "container": "MISSING",
+    "sast": "MISSING",
+    "sca": "MISSING"
   }
 }

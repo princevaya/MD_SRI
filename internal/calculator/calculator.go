@@ -5,20 +5,35 @@ import (
 	"mdsri-engine/internal/models"
 )
 
-// CalculateToolScore computes the score for a single tool report based on configured severity weights.
-func CalculateToolScore(counts models.SeverityCounts, weights models.SeverityWeights) float64 {
-	return (float64(counts.Critical) * weights.Critical) +
-		(float64(counts.High) * weights.High) +
-		(float64(counts.Medium) * weights.Medium) +
-		(float64(counts.Low) * weights.Low)
+// CalculateToolScore computes the score for a single tool report based on configured severity weights
+// and the per-finding numerical severity.
+func CalculateToolScore(report *models.ToolReport, weights models.SeverityWeights) float64 {
+	score := 0.0
+	for _, finding := range report.Findings {
+		var mult float64
+		switch finding.Severity {
+		case models.SeverityCritical:
+			mult = weights.Critical
+		case models.SeverityHigh:
+			mult = weights.High
+		case models.SeverityMedium:
+			mult = weights.Medium
+		case models.SeverityLow:
+			mult = weights.Low
+		default:
+			mult = weights.Low
+		}
+		score += finding.NumericSeverity * mult
+	}
+	return score
 }
 
 // CalculateMDSRI computes the overall index and fills in detailed calculation logs.
 func CalculateMDSRI(sonar, dependency, trivy *models.ToolReport, config *models.Config) (float64, models.CalculationDetails) {
-	// 1. Compute individual tool scores
-	sonar.Score = CalculateToolScore(sonar.Counts, config.SeverityWeights)
-	dependency.Score = CalculateToolScore(dependency.Counts, config.SeverityWeights)
-	trivy.Score = CalculateToolScore(trivy.Counts, config.SeverityWeights)
+	// 1. Compute individual tool scores using per-finding scoring
+	sonar.Score = CalculateToolScore(sonar, config.SeverityWeights)
+	dependency.Score = CalculateToolScore(dependency, config.SeverityWeights)
+	trivy.Score = CalculateToolScore(trivy, config.SeverityWeights)
 
 	// 2. Compute category weighted scores
 	sastWeighted := sonar.Score * config.CategoryWeights.SAST

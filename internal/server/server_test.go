@@ -9,15 +9,23 @@ import (
 	"time"
 
 	"mdsri-engine/internal/models"
+	"mdsri-engine/internal/history"
 )
 
 func TestEvaluate_HandlesSlackGracefully(t *testing.T) {
 	// Start server in background on a test port
 	port := 9876
-	configPath := "../../configs/config.yaml" // path relative to internal/server/
+	configPath := "../../configs/config_test.yaml" // path relative to internal/server/
+
+	db, err := history.InitDB("file::memory:?cache=shared")
+	if err != nil {
+		t.Fatalf("Failed to initialize database: %v", err)
+	}
+	repo := history.NewGORMRepository(db)
+	historyService := history.NewService(repo)
 
 	go func() {
-		_ = StartServer(port, configPath)
+		_ = StartServer(port, configPath, historyService)
 	}()
 
 	// Wait a moment for server to start

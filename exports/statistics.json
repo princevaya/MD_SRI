@@ -1,0 +1,16 @@
+{
+  "total_evaluations": 1,
+  "pass_count": 0,
+  "block_count": 1,
+  "average_mdsri": 7.325,
+  "average_sonar_score": 7.5,
+  "average_dependency_score": 7.25,
+  "average_trivy_score": 7.25,
+  "severity_distributions": {
+    "critical": 3,
+    "high": 3,
+    "medium": 3,
+    "low": 4
+  },
+  "average_execution_time": 0
+}

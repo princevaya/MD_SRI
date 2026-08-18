@@ -30,6 +30,26 @@ veto_policies:
   veto_on_critical: true
   veto_on_high: false
 
+# Severity Boundaries for mapping CVSS/numeric severity to bands
+severity_boundaries:
+  critical: 9.0
+  high: 7.0
+  medium: 4.0
+  low: 0.1
+
+# Default numeric severities when CVSS/numeric score is not present in the scanner report
+default_numeric_severities:
+  critical: 9.5
+  high: 8.0
+  medium: 5.5
+  low: 2.0
+
+# Required scan dimensions for complete scans policy verification
+required_scan_dimensions:
+  - sast
+  - sca
+  - container
+
 # Slack Integration (Optional, can also be set via SLACK_WEBHOOK_URL env var)
 slack_webhook_url: ""
 slack_enabled: true

@@ -2,14 +2,15 @@ package models
 
 // EvaluationResponse represents the enhanced REST API response payload
 type EvaluationResponse struct {
-	Project      string         `json:"project"`
-	Build        string         `json:"build"`
-	Environment  string         `json:"environment"`
-	Decision     string         `json:"decision"`
-	OverallScore float64        `json:"overall_score"`
-	Threshold    float64        `json:"threshold"`
-	Reason       string         `json:"reason"`
-	Metrics      MetricsSummary `json:"metrics"`
+	Project      string                `json:"project"`
+	Build        string                `json:"build"`
+	Environment  string                `json:"environment"`
+	Decision     string                `json:"decision"`
+	OverallScore float64               `json:"overall_score"`
+	Threshold    float64               `json:"threshold"`
+	Reason       string                `json:"reason"`
+	Metrics      MetricsSummary        `json:"metrics"`
+	ScanStatus   map[string]ScanStatus `json:"scan_status"`
 }
 
 // MetricsSummary contains category scores and aggregate vulnerability counts

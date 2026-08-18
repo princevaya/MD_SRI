@@ -47,5 +47,36 @@ func validateConfig(config *models.Config) error {
 		return fmt.Errorf("severity weights cannot be negative")
 	}
 
+	// Validate boundaries order
+	if config.SeverityBoundaries.Critical > 10.0 || config.SeverityBoundaries.Low < 0.0 {
+		return fmt.Errorf("severity boundaries must be within [0.0, 10.0]")
+	}
+	if config.SeverityBoundaries.Critical < config.SeverityBoundaries.High ||
+		config.SeverityBoundaries.High < config.SeverityBoundaries.Medium ||
+		config.SeverityBoundaries.Medium < config.SeverityBoundaries.Low {
+		return fmt.Errorf("severity boundaries must be ordered: critical >= high >= medium >= low")
+	}
+
+	// Validate default severities match boundaries
+	if config.DefaultNumericSeverities.Critical < config.SeverityBoundaries.Critical || config.DefaultNumericSeverities.Critical > 10.0 {
+		return fmt.Errorf("default critical numeric severity must be in [%.2f, 10.0]", config.SeverityBoundaries.Critical)
+	}
+	if config.DefaultNumericSeverities.High < config.SeverityBoundaries.High || config.DefaultNumericSeverities.High >= config.SeverityBoundaries.Critical {
+		return fmt.Errorf("default high numeric severity must be in [%.2f, %.2f)", config.SeverityBoundaries.High, config.SeverityBoundaries.Critical)
+	}
+	if config.DefaultNumericSeverities.Medium < config.SeverityBoundaries.Medium || config.DefaultNumericSeverities.Medium >= config.SeverityBoundaries.High {
+		return fmt.Errorf("default medium numeric severity must be in [%.2f, %.2f)", config.SeverityBoundaries.Medium, config.SeverityBoundaries.High)
+	}
+	if config.DefaultNumericSeverities.Low < config.SeverityBoundaries.Low || config.DefaultNumericSeverities.Low >= config.SeverityBoundaries.Medium {
+		return fmt.Errorf("default low numeric severity must be in [%.2f, %.2f)", config.SeverityBoundaries.Low, config.SeverityBoundaries.Medium)
+	}
+
+	// Validate required scan dimensions
+	for _, dim := range config.RequiredScanDimensions {
+		if dim != "sast" && dim != "sca" && dim != "container" {
+			return fmt.Errorf("invalid required scan dimension: %s (must be sast, sca, or container)", dim)
+		}
+	}
+
 	return nil
 }

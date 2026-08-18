@@ -1,0 +1,2 @@
+id,repository,commit_hash,commit_date,branch,environment,sonar_score,dependency_score,trivy_score,overall_score,threshold,decision,reason,veto_triggered,critical_count,high_count,medium_count,low_count,execution_time_ms,weight_sast,weight_sca,weight_container,created_at
+1,princevaya/MD_SRI,abcd1234efgh,2026-08-02,research-branch,production,7.5,7.25,7.25,7.325,8,BLOCK,Hard veto triggered: 3 Critical vulnerability/vulnerabilities found.,true,3,3,3,4,0,0.3,0.3,0.4,2026-08-02T14:43:47+05:30
