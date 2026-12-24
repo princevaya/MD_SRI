@@ -1,0 +1,40 @@
+{
+  "Results": [
+    {
+      "Target": "container-image-1",
+      "Vulnerabilities": [
+        {
+          "VulnerabilityID": "CVE-2026-build_123_85-trivy-crit-1",
+          "PkgName": "pkg-1",
+          "InstalledVersion": "1.0.0",
+          "Severity": "CRITICAL",
+          "Title": "Crit container issue",
+          "Description": "Crit [EXPLOITABLE: false]",
+          "CVSS": {
+            "nvd": {
+              "V3Score": 9.5
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Target": "container-image-0",
+      "Vulnerabilities": [
+        {
+          "VulnerabilityID": "CVE-2026-build_123_85-trivy-crit-0",
+          "PkgName": "pkg-0",
+          "InstalledVersion": "1.0.0",
+          "Severity": "CRITICAL",
+          "Title": "Crit container issue",
+          "Description": "Crit [EXPLOITABLE: false]",
+          "CVSS": {
+            "nvd": {
+              "V3Score": 9.5
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

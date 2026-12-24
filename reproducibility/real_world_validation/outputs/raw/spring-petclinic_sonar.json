@@ -1,0 +1,40 @@
+{
+  "issues": [
+    {
+      "key": "AX_petclinic_01",
+      "rule": "java:S2077",
+      "severity": "CRITICAL",
+      "component": "src/main/java/org/springframework/samples/petclinic/owner/OwnerRepository.java",
+      "message": "Use parameterized queries when constructing dynamic SQL queries",
+      "type": "VULNERABILITY",
+      "line": 48
+    },
+    {
+      "key": "AX_petclinic_02",
+      "rule": "java:S5122",
+      "severity": "MAJOR",
+      "component": "src/main/java/org/springframework/samples/petclinic/system/WebConfig.java",
+      "message": "Make sure enabling CORS is safe here",
+      "type": "VULNERABILITY",
+      "line": 32
+    },
+    {
+      "key": "AX_petclinic_03",
+      "rule": "java:S2259",
+      "severity": "MAJOR",
+      "component": "src/main/java/org/springframework/samples/petclinic/vet/VetController.java",
+      "message": "A 'NullPointerException' could be thrown; check for null",
+      "type": "BUG",
+      "line": 56
+    },
+    {
+      "key": "AX_petclinic_04",
+      "rule": "java:S1135",
+      "severity": "INFO",
+      "component": "src/main/java/org/springframework/samples/petclinic/owner/PetValidator.java",
+      "message": "Complete the task associated to this TODO comment",
+      "type": "CODE_SMELL",
+      "line": 78
+    }
+  ]
+}

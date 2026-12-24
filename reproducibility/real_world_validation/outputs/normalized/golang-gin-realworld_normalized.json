@@ -1,0 +1,82 @@
+{
+  "sonar": {
+    "tool_name": "SonarQube",
+    "category": "SAST",
+    "counts": {
+      "critical": 0,
+      "high": 0,
+      "medium": 1,
+      "low": 0
+    },
+    "score": 0,
+    "findings": [
+      {
+        "id": "AX_gin_01",
+        "title": "go:S5122",
+        "description": "Enabling CORS requests from all origins is security-sensitive",
+        "severity": "MEDIUM",
+        "numeric_severity": 5.5,
+        "severity_multiplier": 1,
+        "component": "router/middleware.go",
+        "source": "VULNERABILITY",
+        "scanner": "SonarQube",
+        "package": "",
+        "version": "",
+        "component_path": "router/middleware.go",
+        "artifact_identity": "",
+        "location": "line 34",
+        "fingerprint": "AX_gin_01",
+        "contributing_scanners": [
+          "SonarQube"
+        ]
+      }
+    ],
+    "scan_status": "SUCCESS"
+  },
+  "dependency": {
+    "tool_name": "OWASP Dependency Check",
+    "category": "SCA",
+    "counts": {
+      "critical": 0,
+      "high": 0,
+      "medium": 1,
+      "low": 0
+    },
+    "score": 0,
+    "findings": [
+      {
+        "id": "CVE-2020-26160",
+        "title": "CVE-2020-26160",
+        "description": "jwt-go key confusion vulnerability",
+        "severity": "MEDIUM",
+        "numeric_severity": 6.5,
+        "severity_multiplier": 1,
+        "component": "jwt-go-3.2.0.mod",
+        "source": "Dependency",
+        "scanner": "OWASP Dependency Check",
+        "package": "github.com/dgrijalva/jwt-go",
+        "version": "3.2.0",
+        "component_path": "jwt-go-3.2.0.mod",
+        "artifact_identity": "",
+        "location": "",
+        "fingerprint": "CVE-2020-26160",
+        "contributing_scanners": [
+          "OWASP Dependency Check"
+        ]
+      }
+    ],
+    "scan_status": "SUCCESS"
+  },
+  "trivy": {
+    "tool_name": "Trivy",
+    "category": "Container",
+    "counts": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "score": 0,
+    "scan_status": "EMPTY_VALID_REPORT"
+  }
+}

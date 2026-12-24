@@ -1,0 +1,19 @@
+{
+  "Results": [
+    {
+      "Target": "ghcr.io/example/sample-app@sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "Vulnerabilities": [
+        {
+          "VulnerabilityID": "CVE-2024-0001",
+          "PkgName": "openssl",
+          "InstalledVersion": "3.0.0",
+          "Severity": "LOW",
+          "Title": "SAMPLE FIXTURE: Offline smoke-test container finding",
+          "CVSS": {
+            "nvd": { "V3Score": 3.1 }
+          }
+        }
+      ]
+    }
+  ]
+}

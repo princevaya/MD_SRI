@@ -1,0 +1,56 @@
+# MD-SRI Real-World Validation Configuration (Step 1)
+# STRICTLY FROZEN RESEARCH PARAMETERS
+
+# Severity Weights used to compute individual ToolScores
+severity_weights:
+  critical: 4.0
+  high: 2.0
+  medium: 1.0
+  low: 0.25
+
+# Category Weights used to compute overall MD-SRI (Sum = 1.0)
+category_weights:
+  sast: 0.30       # SonarQube
+  sca: 0.30        # OWASP Dependency Check
+  container: 0.40  # Trivy
+
+# Environment Thresholds
+environments:
+  development:
+    threshold: 20.0
+  testing:
+    threshold: 15.0
+  staging:
+    threshold: 12.0
+  production:
+    threshold: 8.0
+
+# Veto Policies (Hard critical veto override rule)
+veto_policies:
+  veto_on_critical: true
+  veto_on_high: false
+
+# Severity Boundaries for mapping CVSS/numeric severity to bands
+severity_boundaries:
+  critical: 9.0
+  high: 7.0
+  medium: 4.0
+  low: 0.1
+
+# Default numeric severities when CVSS/numeric score is not present in scanner report
+default_numeric_severities:
+  critical: 9.5
+  high: 8.0
+  medium: 5.5
+  low: 2.0
+
+# Required scan dimensions for completeness verification
+required_scan_dimensions:
+  - sast
+  - sca
+  - container
+
+# Security verification controls
+enforce_immutable_digests: true
+policy_version: "1.0.0-frozen"
+slack_enabled: false

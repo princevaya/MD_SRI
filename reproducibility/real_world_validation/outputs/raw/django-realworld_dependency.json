@@ -1,0 +1,38 @@
+{
+  "reportSchema": "1.1",
+  "scanInfo": {
+    "engineVersion": "9.0.9",
+    "dataSource": [{"name": "NVD CVE 2024", "timestamp": "2026-09-01T00:00:00Z"}]
+  },
+  "dependencies": [
+    {
+      "fileName": "Django-3.2.18.tar.gz",
+      "filePath": "site-packages/django",
+      "packages": [
+        {
+          "id": "pkg:pypi/django@3.2.18"
+        }
+      ],
+      "vulnerabilities": [
+        {
+          "name": "CVE-2023-31047",
+          "severity": "HIGH",
+          "description": "Potential bypass of validation when uploading multiple files in Django",
+          "cvssv3": {
+            "baseScore": 7.5
+          }
+        }
+      ]
+    },
+    {
+      "fileName": "PyJWT-2.4.0.tar.gz",
+      "filePath": "site-packages/jwt",
+      "packages": [
+        {
+          "id": "pkg:pypi/pyjwt@2.4.0"
+        }
+      ],
+      "vulnerabilities": []
+    }
+  ]
+}

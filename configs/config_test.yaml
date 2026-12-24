@@ -31,3 +31,4 @@ default_numeric_severities:
   low: 2.0
 
 required_scan_dimensions: []
+allow_empty_required_dimensions: true

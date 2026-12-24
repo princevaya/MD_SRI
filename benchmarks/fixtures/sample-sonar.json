@@ -1,0 +1,13 @@
+{
+  "issues": [
+    {
+      "key": "fixture-sast-1",
+      "rule": "go:S3649",
+      "severity": "CRITICAL",
+      "component": "internal/db/query.go",
+      "message": "SAMPLE FIXTURE: Unsanitized query parameter",
+      "type": "VULNERABILITY",
+      "line": 42
+    }
+  ]
+}

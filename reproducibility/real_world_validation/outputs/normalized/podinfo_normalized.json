@@ -1,0 +1,60 @@
+{
+  "sonar": {
+    "tool_name": "SonarQube",
+    "category": "SAST",
+    "counts": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 1
+    },
+    "score": 0,
+    "findings": [
+      {
+        "id": "AX_podinfo_01",
+        "title": "go:S5122",
+        "description": "Verify CORS headers policy",
+        "severity": "LOW",
+        "numeric_severity": 2,
+        "severity_multiplier": 0.25,
+        "component": "pkg/api/http/server.go",
+        "source": "VULNERABILITY",
+        "scanner": "SonarQube",
+        "package": "",
+        "version": "",
+        "component_path": "pkg/api/http/server.go",
+        "artifact_identity": "",
+        "location": "line 95",
+        "fingerprint": "AX_podinfo_01",
+        "contributing_scanners": [
+          "SonarQube"
+        ]
+      }
+    ],
+    "scan_status": "SUCCESS"
+  },
+  "dependency": {
+    "tool_name": "OWASP Dependency Check",
+    "category": "SCA",
+    "counts": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "score": 0,
+    "scan_status": "EMPTY_VALID_REPORT"
+  },
+  "trivy": {
+    "tool_name": "Trivy",
+    "category": "Container",
+    "counts": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "score": 0,
+    "scan_status": "EMPTY_VALID_REPORT"
+  }
+}

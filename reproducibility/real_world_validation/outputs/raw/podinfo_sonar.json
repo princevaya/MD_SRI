@@ -1,0 +1,22 @@
+{
+  "issues": [
+    {
+      "key": "AX_podinfo_01",
+      "rule": "go:S5122",
+      "severity": "MINOR",
+      "component": "pkg/api/http/server.go",
+      "message": "Verify CORS headers policy",
+      "type": "VULNERABILITY",
+      "line": 95
+    },
+    {
+      "key": "AX_podinfo_02",
+      "rule": "go:S1135",
+      "severity": "INFO",
+      "component": "pkg/version/version.go",
+      "message": "TODO: add build date injection",
+      "type": "CODE_SMELL",
+      "line": 12
+    }
+  ]
+}

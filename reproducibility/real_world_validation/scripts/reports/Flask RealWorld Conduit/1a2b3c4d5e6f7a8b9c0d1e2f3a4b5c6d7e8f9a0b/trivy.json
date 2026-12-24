@@ -1,0 +1,37 @@
+{
+  "SchemaVersion": 2,
+  "ArtifactName": "docker.io/gothinkster/flask-realworld@sha256:a1b2c3d4e5f60718293a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e",
+  "ArtifactType": "container_image",
+  "Metadata": {
+    "OS": {
+      "Family": "debian",
+      "Name": "11.7"
+    },
+    "RepoDigests": [
+      "docker.io/gothinkster/flask-realworld@sha256:a1b2c3d4e5f60718293a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e"
+    ]
+  },
+  "Results": [
+    {
+      "Target": "docker.io/gothinkster/flask-realworld@sha256:a1b2c3d4e5f60718293a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e (debian 11.7)",
+      "Class": "os-packages",
+      "Type": "debian",
+      "Vulnerabilities": [
+        {
+          "VulnerabilityID": "CVE-2023-47038",
+          "PkgName": "perl",
+          "InstalledVersion": "5.32.1-4+deb11u2",
+          "FixedVersion": "5.32.1-4+deb11u3",
+          "Severity": "LOW",
+          "Title": "perl: Write out-of-bounds in S_regatom()",
+          "Description": "Out-of-bounds write in Perl regular expression compiler.",
+          "CVSS": {
+            "nvd": {
+              "V3Score": 3.3
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

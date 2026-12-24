@@ -1,0 +1,22 @@
+{
+  "SchemaVersion": 2,
+  "ArtifactName": "ghcr.io/stefanprodan/podinfo@sha256:f1e2d3c4b5a60718293a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e",
+  "ArtifactType": "container_image",
+  "Metadata": {
+    "OS": {
+      "Family": "alpine",
+      "Name": "3.18.4"
+    },
+    "RepoDigests": [
+      "ghcr.io/stefanprodan/podinfo@sha256:f1e2d3c4b5a60718293a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e"
+    ]
+  },
+  "Results": [
+    {
+      "Target": "ghcr.io/stefanprodan/podinfo@sha256:f1e2d3c4b5a60718293a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e (alpine 3.18.4)",
+      "Class": "os-packages",
+      "Type": "alpine",
+      "Vulnerabilities": []
+    }
+  ]
+}

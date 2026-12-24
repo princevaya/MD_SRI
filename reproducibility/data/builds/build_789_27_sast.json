@@ -1,0 +1,22 @@
+{
+  "issues": [
+    {
+      "key": "sonar-build_789_27-med-0",
+      "rule": "squid:S3003",
+      "severity": "MAJOR",
+      "component": "src/main/App.py",
+      "message": "Medium SAST issue [EXPLOITABLE: false]",
+      "type": "VULNERABILITY",
+      "line": 200
+    },
+    {
+      "key": "sonar-build_789_27-low-0",
+      "rule": "squid:S3004",
+      "severity": "MINOR",
+      "component": "src/main/App.ts",
+      "message": "Low SAST issue [EXPLOITABLE: false]",
+      "type": "VULNERABILITY",
+      "line": 300
+    }
+  ]
+}

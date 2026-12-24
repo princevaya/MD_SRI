@@ -1,0 +1,22 @@
+{
+  "Results": [
+    {
+      "Target": "container-image-0",
+      "Vulnerabilities": [
+        {
+          "VulnerabilityID": "CVE-2026-build_123_83-trivy-crit-0",
+          "PkgName": "pkg-0",
+          "InstalledVersion": "1.0.0",
+          "Severity": "CRITICAL",
+          "Title": "Crit container issue",
+          "Description": "Crit [EXPLOITABLE: true]",
+          "CVSS": {
+            "nvd": {
+              "V3Score": 9.5
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

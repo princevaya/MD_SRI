@@ -1,0 +1,18 @@
+{
+  "dependencies": [
+    {
+      "fileName": "sample-lib-1.0.0.jar",
+      "packages": [
+        { "id": "pkg:maven/org.example/sample-lib@1.0.0" }
+      ],
+      "vulnerabilities": [
+        {
+          "name": "CVE-2024-0000",
+          "severity": "MEDIUM",
+          "description": "SAMPLE FIXTURE: Offline smoke-test dependency finding",
+          "cvssv3": { "baseScore": 5.3 }
+        }
+      ]
+    }
+  ]
+}

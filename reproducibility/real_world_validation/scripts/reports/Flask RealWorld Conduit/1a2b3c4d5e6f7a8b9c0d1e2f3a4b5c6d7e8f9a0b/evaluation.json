@@ -1,0 +1,145 @@
+{
+  "project": "Flask RealWorld Conduit",
+  "build": "1a2b3c4d",
+  "environment": "production",
+  "timestamp": "2026-09-01T12:33:25.0783327+05:30",
+  "sonar_report": {
+    "tool_name": "SonarQube",
+    "category": "SAST",
+    "counts": {
+      "critical": 0,
+      "high": 0,
+      "medium": 1,
+      "low": 0
+    },
+    "score": 5.5,
+    "findings": [
+      {
+        "id": "AX_flask_01",
+        "title": "python:S5131",
+        "description": "Endpoints should not be vulnerable to reflected cross-site scripting (XSS) attacks",
+        "severity": "MEDIUM",
+        "numeric_severity": 5.5,
+        "severity_multiplier": 1,
+        "component": "conduit/user/views.py",
+        "source": "VULNERABILITY",
+        "scanner": "SonarQube",
+        "package": "",
+        "version": "",
+        "component_path": "conduit/user/views.py",
+        "artifact_identity": "",
+        "location": "line 45",
+        "fingerprint": "AX_flask_01",
+        "contributing_scanners": [
+          "SonarQube"
+        ]
+      }
+    ],
+    "scan_status": "SUCCESS"
+  },
+  "dependency_report": {
+    "tool_name": "OWASP Dependency Check",
+    "category": "SCA",
+    "counts": {
+      "critical": 0,
+      "high": 0,
+      "medium": 1,
+      "low": 0
+    },
+    "score": 5.9,
+    "findings": [
+      {
+        "id": "CVE-2020-28041",
+        "title": "CVE-2020-28041",
+        "description": "Flask-JWT-Extended lacks algorithmic restriction when decoding tokens",
+        "severity": "MEDIUM",
+        "numeric_severity": 5.9,
+        "severity_multiplier": 1,
+        "component": "Flask-JWT-Extended-3.24.1.tar.gz",
+        "source": "Dependency",
+        "scanner": "OWASP Dependency Check",
+        "package": "flask-jwt-extended",
+        "version": "3.24.1",
+        "component_path": "Flask-JWT-Extended-3.24.1.tar.gz",
+        "artifact_identity": "",
+        "location": "",
+        "fingerprint": "CVE-2020-28041",
+        "contributing_scanners": [
+          "OWASP Dependency Check"
+        ]
+      }
+    ],
+    "scan_status": "SUCCESS"
+  },
+  "trivy_report": {
+    "tool_name": "Trivy",
+    "category": "Container",
+    "counts": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 1
+    },
+    "score": 0.825,
+    "findings": [
+      {
+        "id": "CVE-2023-47038",
+        "title": "perl: Write out-of-bounds in S_regatom()",
+        "description": "Out-of-bounds write in Perl regular expression compiler.",
+        "severity": "LOW",
+        "numeric_severity": 3.3,
+        "severity_multiplier": 0.25,
+        "component": "docker.io/gothinkster/flask-realworld@sha256:a1b2c3d4e5f60718293a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e (debian 11.7)",
+        "source": "perl",
+        "scanner": "Trivy",
+        "package": "perl",
+        "version": "5.32.1-4+deb11u2",
+        "component_path": "docker.io/gothinkster/flask-realworld@sha256:a1b2c3d4e5f60718293a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e (debian 11.7)",
+        "artifact_identity": "docker.io/gothinkster/flask-realworld@sha256:a1b2c3d4e5f60718293a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e (debian 11.7)",
+        "location": "",
+        "fingerprint": "CVE-2023-47038",
+        "contributing_scanners": [
+          "Trivy"
+        ]
+      }
+    ],
+    "scan_status": "SUCCESS"
+  },
+  "overall_score": 3.75,
+  "threshold": 10.600205140817097,
+  "decision": "PASS",
+  "reason": "PASS: Overall MD-SRI score (3.75) is within size-aware production threshold (10.60).",
+  "calculation_details": {
+    "sast_score": 5.5,
+    "sca_score": 5.9,
+    "container_score": 0.825,
+    "sast_weighted": 1.65,
+    "sca_weighted": 1.77,
+    "container_weighted": 0.33,
+    "formula": "MD-SRI = (SAST Score [5.50] * Weight [0.30]) + (SCA Score [5.90] * Weight [0.30]) + (Container Score [0.82] * Weight [0.40]) = 3.7500",
+    "veto_redundancy_delta": 10.799999999999999,
+    "veto_redundant": true
+  },
+  "veto_triggered": false,
+  "metrics": {
+    "sast_score": 5.5,
+    "sca_score": 5.9,
+    "container_score": 0.825,
+    "counts": {
+      "critical": 0,
+      "high": 0,
+      "medium": 2,
+      "low": 1
+    }
+  },
+  "execution_time_ms": 0,
+  "scan_status": {
+    "container": "SUCCESS",
+    "sast": "SUCCESS",
+    "sca": "SUCCESS"
+  },
+  "policy_version": "1.0.0-frozen",
+  "loc": 1820,
+  "dependencies_count": 24,
+  "containers_count": 1
+}

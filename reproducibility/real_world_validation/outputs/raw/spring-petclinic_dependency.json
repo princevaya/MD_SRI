@@ -1,0 +1,57 @@
+{
+  "reportSchema": "1.1",
+  "scanInfo": {
+    "engineVersion": "9.0.9",
+    "dataSource": [{"name": "NVD CVE 2024", "timestamp": "2026-09-01T00:00:00Z"}]
+  },
+  "dependencies": [
+    {
+      "fileName": "spring-core-5.3.27.jar",
+      "filePath": "/target/dependency/spring-core-5.3.27.jar",
+      "packages": [
+        {
+          "id": "pkg:maven/org.springframework/spring-core@5.3.27"
+        }
+      ],
+      "vulnerabilities": [
+        {
+          "name": "CVE-2023-20863",
+          "severity": "MEDIUM",
+          "description": "Spring Framework Denial of Service via SpEL Expression",
+          "cvssv3": {
+            "baseScore": 6.5
+          }
+        }
+      ]
+    },
+    {
+      "fileName": "mysql-connector-java-8.0.33.jar",
+      "filePath": "/target/dependency/mysql-connector-java-8.0.33.jar",
+      "packages": [
+        {
+          "id": "pkg:maven/com.mysql/mysql-connector-j@8.0.33"
+        }
+      ],
+      "vulnerabilities": [
+        {
+          "name": "CVE-2023-22102",
+          "severity": "LOW",
+          "description": "Vulnerability in MySQL Connectors subcomponent Connector/J",
+          "cvssv3": {
+            "baseScore": 3.7
+          }
+        }
+      ]
+    },
+    {
+      "fileName": "h2-2.1.214.jar",
+      "filePath": "/target/dependency/h2-2.1.214.jar",
+      "packages": [
+        {
+          "id": "pkg:maven/com.h2database/h2@2.1.214"
+        }
+      ],
+      "vulnerabilities": []
+    }
+  ]
+}

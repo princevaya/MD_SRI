@@ -1,1 +1,50 @@
+# Environment & Secrets
 .env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.crt
+
+# Compiled Binaries & Build Artifacts
+*.exe
+*.dll
+*.so
+*.dylib
+*.out
+mdsri
+mdsri-engine
+dist/
+bin/
+build/
+
+# Go Test & Coverage Artifacts
+*.test
+*.prof
+coverage.out
+coverage.html
+*.coverprofile
+
+# Runtime Databases & Generated Outputs
+database/*.db
+database/*.db-journal
+database/*.sqlite
+database/*.sqlite3
+output/
+internal/server/output/
+internal/server/reports/
+reports/IEEE Research MD-SRI Analysis/
+
+# Temporary Datasets & Scratch Files
+*.tmp
+*.bak
+*.log
+
+# IDE & OS Files
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db

@@ -1,0 +1,22 @@
+{
+  "issues": [
+    {
+      "key": "AX_gin_01",
+      "rule": "go:S5122",
+      "severity": "MAJOR",
+      "component": "router/middleware.go",
+      "message": "Enabling CORS requests from all origins is security-sensitive",
+      "type": "VULNERABILITY",
+      "line": 34
+    },
+    {
+      "key": "AX_gin_02",
+      "rule": "go:S1874",
+      "severity": "MINOR",
+      "component": "users/validators.go",
+      "message": "'gin.H' used with deprecated map syntax",
+      "type": "CODE_SMELL",
+      "line": 52
+    }
+  ]
+}

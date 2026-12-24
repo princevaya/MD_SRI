@@ -1,0 +1,285 @@
+{
+  "project": "OWASP Juice Shop",
+  "build": "e3b0c442",
+  "environment": "production",
+  "timestamp": "2026-09-01T12:33:25.0027215+05:30",
+  "sonar_report": {
+    "tool_name": "SonarQube",
+    "category": "SAST",
+    "counts": {
+      "critical": 1,
+      "high": 1,
+      "medium": 1,
+      "low": 0
+    },
+    "score": 59.5,
+    "findings": [
+      {
+        "id": "AX_juiceshop_01",
+        "title": "javascript:S2077",
+        "description": "SQL Injection in search query criteria",
+        "severity": "CRITICAL",
+        "numeric_severity": 9.5,
+        "severity_multiplier": 4,
+        "component": "routes/search.ts",
+        "source": "VULNERABILITY",
+        "scanner": "SonarQube",
+        "package": "",
+        "version": "",
+        "component_path": "routes/search.ts",
+        "artifact_identity": "",
+        "location": "line 42",
+        "fingerprint": "AX_juiceshop_01",
+        "contributing_scanners": [
+          "SonarQube"
+        ]
+      },
+      {
+        "id": "AX_juiceshop_02",
+        "title": "javascript:S5147",
+        "description": "Weak password hashing algorithm in authentication flow",
+        "severity": "HIGH",
+        "numeric_severity": 8,
+        "severity_multiplier": 2,
+        "component": "routes/login.ts",
+        "source": "VULNERABILITY",
+        "scanner": "SonarQube",
+        "package": "",
+        "version": "",
+        "component_path": "routes/login.ts",
+        "artifact_identity": "",
+        "location": "line 88",
+        "fingerprint": "AX_juiceshop_02",
+        "contributing_scanners": [
+          "SonarQube"
+        ]
+      },
+      {
+        "id": "AX_juiceshop_03",
+        "title": "javascript:S5122",
+        "description": "Wildcard CORS access allowed",
+        "severity": "MEDIUM",
+        "numeric_severity": 5.5,
+        "severity_multiplier": 1,
+        "component": "server.ts",
+        "source": "VULNERABILITY",
+        "scanner": "SonarQube",
+        "package": "",
+        "version": "",
+        "component_path": "server.ts",
+        "artifact_identity": "",
+        "location": "line 115",
+        "fingerprint": "AX_juiceshop_03",
+        "contributing_scanners": [
+          "SonarQube"
+        ]
+      }
+    ],
+    "scan_status": "SUCCESS"
+  },
+  "dependency_report": {
+    "tool_name": "OWASP Dependency Check",
+    "category": "SCA",
+    "counts": {
+      "critical": 1,
+      "high": 3,
+      "medium": 0,
+      "low": 0
+    },
+    "score": 84.60000000000001,
+    "findings": [
+      {
+        "id": "CVE-2022-23529",
+        "title": "CVE-2022-23529",
+        "description": "jsonwebtoken unsafe key verification leading to remote code execution",
+        "severity": "CRITICAL",
+        "numeric_severity": 9.8,
+        "severity_multiplier": 4,
+        "component": "jsonwebtoken-8.5.1.tgz",
+        "source": "Dependency",
+        "scanner": "OWASP Dependency Check",
+        "package": "jsonwebtoken",
+        "version": "8.5.1",
+        "component_path": "jsonwebtoken-8.5.1.tgz",
+        "artifact_identity": "",
+        "location": "",
+        "fingerprint": "CVE-2022-23529",
+        "contributing_scanners": [
+          "OWASP Dependency Check"
+        ]
+      },
+      {
+        "id": "CVE-2022-23540",
+        "title": "CVE-2022-23540",
+        "description": "jsonwebtoken algorithm confusion in jwt.verify",
+        "severity": "HIGH",
+        "numeric_severity": 7.5,
+        "severity_multiplier": 2,
+        "component": "jsonwebtoken-8.5.1.tgz",
+        "source": "Dependency",
+        "scanner": "OWASP Dependency Check",
+        "package": "jsonwebtoken",
+        "version": "8.5.1",
+        "component_path": "jsonwebtoken-8.5.1.tgz",
+        "artifact_identity": "",
+        "location": "",
+        "fingerprint": "CVE-2022-23540",
+        "contributing_scanners": [
+          "OWASP Dependency Check"
+        ]
+      },
+      {
+        "id": "CVE-2017-16016",
+        "title": "CVE-2017-16016",
+        "description": "Cross-site scripting (XSS) in sanitize-html",
+        "severity": "HIGH",
+        "numeric_severity": 7.1,
+        "severity_multiplier": 2,
+        "component": "sanitize-html-1.4.2.tgz",
+        "source": "Dependency",
+        "scanner": "OWASP Dependency Check",
+        "package": "sanitize-html",
+        "version": "1.4.2",
+        "component_path": "sanitize-html-1.4.2.tgz",
+        "artifact_identity": "",
+        "location": "",
+        "fingerprint": "CVE-2017-16016",
+        "contributing_scanners": [
+          "OWASP Dependency Check"
+        ]
+      },
+      {
+        "id": "CVE-2020-15084",
+        "title": "CVE-2020-15084",
+        "description": "Algorithms not specified in express-jwt leading to signature bypass",
+        "severity": "HIGH",
+        "numeric_severity": 8.1,
+        "severity_multiplier": 2,
+        "component": "express-jwt-0.1.3.tgz",
+        "source": "Dependency",
+        "scanner": "OWASP Dependency Check",
+        "package": "express-jwt",
+        "version": "0.1.3",
+        "component_path": "express-jwt-0.1.3.tgz",
+        "artifact_identity": "",
+        "location": "",
+        "fingerprint": "CVE-2020-15084",
+        "contributing_scanners": [
+          "OWASP Dependency Check"
+        ]
+      }
+    ],
+    "scan_status": "SUCCESS"
+  },
+  "trivy_report": {
+    "tool_name": "Trivy",
+    "category": "Container",
+    "counts": {
+      "critical": 1,
+      "high": 1,
+      "medium": 1,
+      "low": 0
+    },
+    "score": 59.5,
+    "findings": [
+      {
+        "id": "CVE-2023-38039",
+        "title": "curl: HTTP headers size limit bypass",
+        "description": "When curl retrieves HTTP response headers, there is no upper bound enforced.",
+        "severity": "MEDIUM",
+        "numeric_severity": 5.3,
+        "severity_multiplier": 1,
+        "component": "docker.io/bkimminich/juice-shop@sha256:d8a9f3b2c1e0a4f5c6e7d8b9a0f1e2d3c4b5a6f7e8d9c0b1a2f3e4d5c6b7a8f9 (alpine 3.18.2)",
+        "source": "curl",
+        "scanner": "Trivy",
+        "package": "curl",
+        "version": "8.1.2-r0",
+        "component_path": "docker.io/bkimminich/juice-shop@sha256:d8a9f3b2c1e0a4f5c6e7d8b9a0f1e2d3c4b5a6f7e8d9c0b1a2f3e4d5c6b7a8f9 (alpine 3.18.2)",
+        "artifact_identity": "docker.io/bkimminich/juice-shop@sha256:d8a9f3b2c1e0a4f5c6e7d8b9a0f1e2d3c4b5a6f7e8d9c0b1a2f3e4d5c6b7a8f9 (alpine 3.18.2)",
+        "location": "",
+        "fingerprint": "CVE-2023-38039",
+        "contributing_scanners": [
+          "Trivy"
+        ]
+      },
+      {
+        "id": "CVE-2022-23529",
+        "title": "jsonwebtoken: Remote Code Execution via insecure secretOrPublicKey",
+        "description": "jsonwebtoken unsafe key verification leading to remote code execution",
+        "severity": "CRITICAL",
+        "numeric_severity": 9.8,
+        "severity_multiplier": 4,
+        "component": "docker.io/bkimminich/juice-shop@sha256:d8a9f3b2c1e0a4f5c6e7d8b9a0f1e2d3c4b5a6f7e8d9c0b1a2f3e4d5c6b7a8f9 (node_modules/jsonwebtoken/package.json)",
+        "source": "jsonwebtoken",
+        "scanner": "Trivy",
+        "package": "jsonwebtoken",
+        "version": "8.5.1",
+        "component_path": "docker.io/bkimminich/juice-shop@sha256:d8a9f3b2c1e0a4f5c6e7d8b9a0f1e2d3c4b5a6f7e8d9c0b1a2f3e4d5c6b7a8f9 (node_modules/jsonwebtoken/package.json)",
+        "artifact_identity": "docker.io/bkimminich/juice-shop@sha256:d8a9f3b2c1e0a4f5c6e7d8b9a0f1e2d3c4b5a6f7e8d9c0b1a2f3e4d5c6b7a8f9 (node_modules/jsonwebtoken/package.json)",
+        "location": "",
+        "fingerprint": "CVE-2022-23529",
+        "contributing_scanners": [
+          "Trivy"
+        ]
+      },
+      {
+        "id": "CVE-2023-44487",
+        "title": "HTTP/2: Rapid Reset Attack (Denial of Service)",
+        "description": "The HTTP/2 protocol is susceptible to a denial of service attack via rapid reset requests.",
+        "severity": "HIGH",
+        "numeric_severity": 7.5,
+        "severity_multiplier": 2,
+        "component": "docker.io/bkimminich/juice-shop@sha256:d8a9f3b2c1e0a4f5c6e7d8b9a0f1e2d3c4b5a6f7e8d9c0b1a2f3e4d5c6b7a8f9 (alpine 3.18.2)",
+        "source": "nghttp2-libs",
+        "scanner": "Trivy",
+        "package": "nghttp2-libs",
+        "version": "1.55.1-r0",
+        "component_path": "docker.io/bkimminich/juice-shop@sha256:d8a9f3b2c1e0a4f5c6e7d8b9a0f1e2d3c4b5a6f7e8d9c0b1a2f3e4d5c6b7a8f9 (alpine 3.18.2)",
+        "artifact_identity": "docker.io/bkimminich/juice-shop@sha256:d8a9f3b2c1e0a4f5c6e7d8b9a0f1e2d3c4b5a6f7e8d9c0b1a2f3e4d5c6b7a8f9 (alpine 3.18.2)",
+        "location": "",
+        "fingerprint": "CVE-2023-44487",
+        "contributing_scanners": [
+          "Trivy"
+        ]
+      }
+    ],
+    "scan_status": "SUCCESS"
+  },
+  "overall_score": 67.03,
+  "threshold": 20.524689746801617,
+  "decision": "BLOCK",
+  "reason": "BLOCK_BY_VETO: Hard veto triggered: 3 Critical vulnerability/vulnerabilities found.",
+  "calculation_details": {
+    "sast_score": 59.5,
+    "sca_score": 84.60000000000001,
+    "container_score": 59.5,
+    "sast_weighted": 17.849999999999998,
+    "sca_weighted": 25.380000000000003,
+    "container_weighted": 23.8,
+    "formula": "MD-SRI = (SAST Score [59.50] * Weight [0.30]) + (SCA Score [84.60] * Weight [0.30]) + (Container Score [59.50] * Weight [0.40]) = 67.0300",
+    "veto_redundancy_delta": 10.799999999999999,
+    "veto_redundant": false
+  },
+  "veto_triggered": true,
+  "metrics": {
+    "sast_score": 59.5,
+    "sca_score": 84.60000000000001,
+    "container_score": 59.5,
+    "counts": {
+      "critical": 3,
+      "high": 5,
+      "medium": 2,
+      "low": 0
+    }
+  },
+  "execution_time_ms": 0,
+  "scan_status": {
+    "container": "SUCCESS",
+    "sast": "SUCCESS",
+    "sca": "SUCCESS"
+  },
+  "policy_version": "1.0.0-frozen",
+  "loc": 34850,
+  "dependencies_count": 156,
+  "containers_count": 1
+}

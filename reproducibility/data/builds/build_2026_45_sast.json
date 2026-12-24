@@ -1,0 +1,13 @@
+{
+  "issues": [
+    {
+      "key": "sonar-build_2026_45-high-0",
+      "rule": "squid:S3002",
+      "severity": "CRITICAL",
+      "component": "src/main/App.go",
+      "message": "High SAST issue [EXPLOITABLE: true]",
+      "type": "VULNERABILITY",
+      "line": 100
+    }
+  ]
+}

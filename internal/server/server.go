@@ -1,9 +1,13 @@
 package server
 
 import (
+	"context"
+	"crypto/subtle"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"strings"
 	"sync"
@@ -13,11 +17,11 @@ import (
 	"github.com/gofiber/template/html/v2"
 	"github.com/rs/zerolog/log"
 
+	"mdsri-engine/internal/evaluator"
+	"mdsri-engine/internal/history"
 	"mdsri-engine/internal/models"
 	"mdsri-engine/internal/parser"
-	"mdsri-engine/internal/evaluator"
 	"mdsri-engine/internal/utils"
-	"mdsri-engine/internal/history"
 )
 
 var (
@@ -27,16 +31,19 @@ var (
 
 // EvaluateRequest represents the POST JSON payload fallback
 type EvaluateRequest struct {
-	Project     string `json:"project"`
-	Build       string `json:"build"`
-	Environment string `json:"environment"`
-	Sonar       string `json:"sonar"`
-	Dependency  string `json:"dependency"`
-	Trivy       string `json:"trivy"`
-	Repository  string `json:"repository"`
-	Commit      string `json:"commit"`
-	Branch      string `json:"branch"`
-	CommitDate  string `json:"commit_date"`
+	Project      string  `json:"project"`
+	Build        string  `json:"build"`
+	Environment  string  `json:"environment"`
+	Sonar        string  `json:"sonar"`
+	Dependency   string  `json:"dependency"`
+	Trivy        string  `json:"trivy"`
+	Repository   string  `json:"repository"`
+	Commit       string  `json:"commit"`
+	Branch       string  `json:"branch"`
+	CommitDate   string  `json:"commit_date"`
+	LOC          float64 `json:"loc"`
+	Dependencies float64 `json:"dependencies"`
+	Containers   float64 `json:"containers"`
 }
 
 // init sets up defaults for latest result
@@ -51,16 +58,68 @@ func init() {
 	}
 }
 
-// StartServer starts the Fiber v2 REST API server
+// StartServer starts the Fiber v2 REST API server.
 func StartServer(port int, configPath string, historyService *history.Service) error {
+	return StartServerWithContext(context.Background(), port, configPath, historyService)
+}
+
+// StartServerWithContext starts the Fiber v2 REST API server and gracefully shuts it down when ctx is canceled.
+func StartServerWithContext(ctx context.Context, port int, configPath string, historyService *history.Service) error {
+	if port < 1 || port > 65535 {
+		return fmt.Errorf("invalid port %d: must be between 1 and 65535", port)
+	}
+	if ctx.Err() != nil {
+		return nil
+	}
+
+	app, err := NewApp(configPath, historyService)
+	if err != nil {
+		return err
+	}
+
+	errCh := make(chan error, 1)
+	addr := fmt.Sprintf(":%d", port)
+	log.Info().Msgf("Starting REST server on %s", addr)
+
+	go func() {
+		if err := app.Listen(addr); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			errCh <- err
+			return
+		}
+		errCh <- nil
+	}()
+
+	select {
+	case <-ctx.Done():
+		log.Info().Msg("Shutting down REST server gracefully...")
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := app.ShutdownWithContext(shutdownCtx); err != nil {
+			return fmt.Errorf("server shutdown error: %w", err)
+		}
+		return <-errCh
+	case err := <-errCh:
+		return err
+	}
+}
+
+// NewApp creates and configures a Fiber v2 application for MD-SRI without binding a port.
+func NewApp(configPath string, historyService *history.Service) (*fiber.App, error) {
 	// Verify config loads before launching
 	cfg, err := utils.LoadConfig(configPath)
 	if err != nil {
-		return fmt.Errorf("failed to load config: %w", err)
+		return nil, fmt.Errorf("failed to load config: %w", err)
+	}
+
+	templateDir := "./templates"
+	if _, statErr := os.Stat(templateDir); os.IsNotExist(statErr) {
+		if _, fallbackErr := os.Stat("../../templates"); fallbackErr == nil {
+			templateDir = "../../templates"
+		}
 	}
 
 	// Setup template engine from local folder templates/
-	engine := html.New("./templates", ".html")
+	engine := html.New(templateDir, ".html")
 
 	// Custom template functions for HTML rendering calculations
 	engine.AddFunc("mathMul", func(a, b float64) float64 { return a * b })
@@ -83,7 +142,7 @@ func StartServer(port int, configPath string, historyService *history.Service) e
 	app := fiber.New(fiber.Config{
 		Views:       engine,
 		ViewsLayout: "",
-		BodyLimit:   100 * 1024 * 1024,
+		BodyLimit:   10 * 1024 * 1024, // Enforce 10MB request payload limit (Phase 11 DoS prevention)
 	})
 
 	// Health Check endpoint
@@ -102,10 +161,26 @@ func StartServer(port int, configPath string, historyService *history.Service) e
 
 	// Evaluation endpoint supporting both JSON and multipart form-data
 	app.Post("/evaluate", func(c *fiber.Ctx) error {
+		// Security Hardening: API Token Authentication (Phase 11)
+		token := os.Getenv("API_TOKEN")
+		if token != "" {
+			authHeader := c.Get(fiber.HeaderAuthorization)
+			if !strings.HasPrefix(authHeader, "Bearer ") {
+				log.Warn().Msg("Unauthorized attempt to access /evaluate REST endpoint")
+				return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"error": "Unauthorized: Invalid or missing API token"})
+			}
+			provided := strings.TrimPrefix(authHeader, "Bearer ")
+			if subtle.ConstantTimeCompare([]byte(provided), []byte(token)) != 1 {
+				log.Warn().Msg("Unauthorized attempt to access /evaluate REST endpoint")
+				return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"error": "Unauthorized: Invalid or missing API token"})
+			}
+		}
+
 		var project, envName, buildID string
 		var sonarRep, depRep, trivyRep *models.ToolReport
 		var sonarBytes, depBytes, trivyBytes []byte
 		var repoMetadata models.RepoMetadata
+		var loc, deps, containers float64
 
 		contentType := c.Get(fiber.HeaderContentType)
 
@@ -119,6 +194,9 @@ func StartServer(port int, configPath string, historyService *history.Service) e
 			project = req.Project
 			envName = req.Environment
 			buildID = req.Build
+			loc = req.LOC
+			deps = req.Dependencies
+			containers = req.Containers
 
 			if req.Sonar != "" || req.Dependency != "" || req.Trivy != "" {
 				log.Error().Msg("Blocked attempt to parse local files via JSON API request")
@@ -142,68 +220,126 @@ func StartServer(port int, configPath string, historyService *history.Service) e
 			// Parse SonarQube form upload
 			sonarHeader, err := c.FormFile("sonar")
 			if err == nil {
+				if sonarHeader.Size > 10*1024*1024 {
+					log.Error().Msg("SonarQube upload size exceeds 10MB limit")
+					return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "SonarQube report file size exceeds 10MB limit"})
+				}
 				file, err := sonarHeader.Open()
 				if err != nil {
 					log.Error().Err(err).Msg("Failed to open uploaded sonar report")
-					return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": fmt.Sprintf("Failed to open sonar file: %v", err)})
-				}
-				defer file.Close()
-				data, err := io.ReadAll(file)
-				if err != nil {
-					log.Error().Err(err).Msg("Failed to read uploaded sonar report")
-					return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": fmt.Sprintf("Failed to read sonar file: %v", err)})
-				}
-				sonarBytes = data
-				sonarRep, err = parser.ParseSonarQubeBytes(data, cfg)
-				if err != nil {
-					log.Error().Err(err).Msg("SonarQube upload parse error")
-					return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": fmt.Sprintf("SonarQube parser error: %v", err)})
+					sonarRep = &models.ToolReport{
+						ToolName:   "SonarQube",
+						Category:   "SAST",
+						ScanStatus: models.ScanStatusInvalid,
+					}
+				} else {
+					defer file.Close()
+					data, err := io.ReadAll(file)
+					if err != nil {
+						log.Error().Err(err).Msg("Failed to read uploaded sonar report")
+						sonarRep = &models.ToolReport{
+							ToolName:   "SonarQube",
+							Category:   "SAST",
+							ScanStatus: models.ScanStatusInvalid,
+						}
+					} else {
+						sonarBytes = data
+						sonarRep, err = parser.ParseSonarQubeBytes(data, cfg)
+						if err != nil {
+							log.Error().Err(err).Msg("SonarQube upload parse error")
+							sonarRep = &models.ToolReport{
+								ToolName:   "SonarQube",
+								Category:   "SAST",
+								ScanStatus: models.ScanStatusInvalid,
+							}
+						}
+					}
 				}
 			}
 
 			// Parse Dependency Check form upload
 			depHeader, err := c.FormFile("dependency")
 			if err == nil {
+				if depHeader.Size > 10*1024*1024 {
+					log.Error().Msg("Dependency Check upload size exceeds 10MB limit")
+					return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Dependency Check report file size exceeds 10MB limit"})
+				}
 				file, err := depHeader.Open()
 				if err != nil {
 					log.Error().Err(err).Msg("Failed to open uploaded dependency report")
-					return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": fmt.Sprintf("Failed to open dependency file: %v", err)})
-				}
-				defer file.Close()
-				data, err := io.ReadAll(file)
-				if err != nil {
-					log.Error().Err(err).Msg("Failed to read uploaded dependency report")
-					return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": fmt.Sprintf("Failed to read dependency file: %v", err)})
-				}
-				depBytes = data
-				depRep, err = parser.ParseDependencyCheckBytes(data, cfg)
-				if err != nil {
-					log.Error().Err(err).Msg("Dependency Check upload parse error")
-					return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": fmt.Sprintf("Dependency Check parser error: %v", err)})
+					depRep = &models.ToolReport{
+						ToolName:   "OWASP Dependency Check",
+						Category:   "SCA",
+						ScanStatus: models.ScanStatusInvalid,
+					}
+				} else {
+					defer file.Close()
+					data, err := io.ReadAll(file)
+					if err != nil {
+						log.Error().Err(err).Msg("Failed to read uploaded dependency report")
+						depRep = &models.ToolReport{
+							ToolName:   "OWASP Dependency Check",
+							Category:   "SCA",
+							ScanStatus: models.ScanStatusInvalid,
+						}
+					} else {
+						depBytes = data
+						depRep, err = parser.ParseDependencyCheckBytes(data, cfg)
+						if err != nil {
+							log.Error().Err(err).Msg("Dependency Check upload parse error")
+							depRep = &models.ToolReport{
+								ToolName:   "OWASP Dependency Check",
+								Category:   "SCA",
+								ScanStatus: models.ScanStatusInvalid,
+							}
+						}
+					}
 				}
 			}
 
 			// Parse Trivy form upload
 			trivyHeader, err := c.FormFile("trivy")
 			if err == nil {
+				if trivyHeader.Size > 10*1024*1024 {
+					log.Error().Msg("Trivy upload size exceeds 10MB limit")
+					return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Trivy report file size exceeds 10MB limit"})
+				}
 				file, err := trivyHeader.Open()
 				if err != nil {
 					log.Error().Err(err).Msg("Failed to open uploaded trivy report")
-					return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": fmt.Sprintf("Failed to open trivy file: %v", err)})
-				}
-				defer file.Close()
-				data, err := io.ReadAll(file)
-				if err != nil {
-					log.Error().Err(err).Msg("Failed to read uploaded trivy report")
-					return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": fmt.Sprintf("Failed to read trivy file: %v", err)})
-				}
-				trivyBytes = data
-				trivyRep, err = parser.ParseTrivyBytes(data, cfg)
-				if err != nil {
-					log.Error().Err(err).Msg("Trivy upload parse error")
-					return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": fmt.Sprintf("Trivy parser error: %v", err)})
+					trivyRep = &models.ToolReport{
+						ToolName:   "Trivy",
+						Category:   "Container",
+						ScanStatus: models.ScanStatusInvalid,
+					}
+				} else {
+					defer file.Close()
+					data, err := io.ReadAll(file)
+					if err != nil {
+						log.Error().Err(err).Msg("Failed to read uploaded trivy report")
+						trivyRep = &models.ToolReport{
+							ToolName:   "Trivy",
+							Category:   "Container",
+							ScanStatus: models.ScanStatusInvalid,
+						}
+					} else {
+						trivyBytes = data
+						trivyRep, err = parser.ParseTrivyBytes(data, cfg)
+						if err != nil {
+							log.Error().Err(err).Msg("Trivy upload parse error")
+							trivyRep = &models.ToolReport{
+								ToolName:   "Trivy",
+								Category:   "Container",
+								ScanStatus: models.ScanStatusInvalid,
+							}
+						}
+					}
 				}
 			}
+
+			loc = parseFloatDefault(c.FormValue("loc"), 0)
+			deps = parseFloatDefault(c.FormValue("dependencies"), 0)
+			containers = parseFloatDefault(c.FormValue("containers"), 0)
 
 			repoMetadata = models.RepoMetadata{
 				Repository: stringPtr(c.FormValue("repository")),
@@ -252,7 +388,7 @@ func StartServer(port int, configPath string, historyService *history.Service) e
 
 		// Evaluate policy
 		start := time.Now()
-		result, err := evaluator.EvaluatePolicy(project, envName, sonarRep, depRep, trivyRep, cfg)
+		result, err := evaluator.EvaluatePolicy(project, envName, sonarRep, depRep, trivyRep, cfg, loc, deps, containers)
 		if err != nil {
 			log.Error().Err(err).Msg("Failed to evaluate policy")
 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": err.Error()})
@@ -273,7 +409,9 @@ func StartServer(port int, configPath string, historyService *history.Service) e
 		}
 
 		// Save evaluation telemetry (Feature 3 & 7)
-		historyService.SaveEvaluation(result, repoMetadata, cfg.CategoryWeights, sonarBytes, depBytes, trivyBytes)
+		if historyService != nil {
+			historyService.SaveEvaluation(result, repoMetadata, cfg.CategoryWeights, sonarBytes, depBytes, trivyBytes)
+		}
 
 		log.Info().
 			Str("decision", result.Decision).
@@ -282,15 +420,17 @@ func StartServer(port int, configPath string, historyService *history.Service) e
 
 		// Return REST API Response payload matching request specification
 		resp := models.EvaluationResponse{
-			Project:      result.Project,
-			Build:        result.Build,
-			Environment:  result.Environment,
-			Decision:     result.Decision,
-			OverallScore: result.OverallScore,
-			Threshold:    result.Threshold,
-			Reason:       result.Reason,
-			Metrics:      result.Metrics,
-			ScanStatus:   result.ScanStatus,
+			Project:           result.Project,
+			Build:             result.Build,
+			Environment:       result.Environment,
+			Decision:          result.Decision,
+			OverallScore:      result.OverallScore,
+			Threshold:         result.Threshold,
+			Reason:            result.Reason,
+			Metrics:           result.Metrics,
+			ScanStatus:        result.ScanStatus,
+			DeploymentAllowed: result.Decision == "PASS",
+			PolicyVersion:     result.PolicyVersion,
 		}
 
 		slackEnabled := cfg.SlackEnabled
@@ -305,9 +445,7 @@ func StartServer(port int, configPath string, historyService *history.Service) e
 		return c.JSON(resp)
 	})
 
-	addr := fmt.Sprintf(":%d", port)
-	log.Info().Msgf("Starting REST server on %s", addr)
-	return app.Listen(addr)
+	return app, nil
 }
 
 func writeJSONReport(result *models.EvaluationResult) error {
@@ -335,4 +473,15 @@ func stringPtr(s string) *string {
 		return nil
 	}
 	return &s
+}
+
+func parseFloatDefault(val string, def float64) float64 {
+	if val == "" {
+		return def
+	}
+	var res float64
+	if _, err := fmt.Sscanf(val, "%f", &res); err != nil {
+		return def
+	}
+	return res
 }

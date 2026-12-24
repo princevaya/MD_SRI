@@ -1,0 +1,22 @@
+{
+  "issues": [
+    {
+      "key": "AX_django_01",
+      "rule": "python:S5144",
+      "severity": "CRITICAL",
+      "component": "conduit/apps/authentication/renderers.py",
+      "message": "Verify that server-side requests are authenticated",
+      "type": "VULNERABILITY",
+      "line": 28
+    },
+    {
+      "key": "AX_django_02",
+      "rule": "python:S117",
+      "severity": "INFO",
+      "component": "conduit/apps/profiles/models.py",
+      "message": "Rename variable 'U' to match naming conventions",
+      "type": "CODE_SMELL",
+      "line": 15
+    }
+  ]
+}

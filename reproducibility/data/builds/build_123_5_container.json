@@ -1,0 +1,22 @@
+{
+  "Results": [
+    {
+      "Target": "container-image-1",
+      "Vulnerabilities": [
+        {
+          "VulnerabilityID": "CVE-2026-build_123_5-trivy-low-0",
+          "PkgName": "pkg-30",
+          "InstalledVersion": "1.0.0",
+          "Severity": "LOW",
+          "Title": "Low container issue",
+          "Description": "Low [EXPLOITABLE: false]",
+          "CVSS": {
+            "nvd": {
+              "V3Score": 2
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

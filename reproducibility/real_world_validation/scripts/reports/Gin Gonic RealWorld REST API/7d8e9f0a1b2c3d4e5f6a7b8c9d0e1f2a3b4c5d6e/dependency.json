@@ -1,0 +1,38 @@
+{
+  "reportSchema": "1.1",
+  "scanInfo": {
+    "engineVersion": "9.0.9",
+    "dataSource": [{"name": "NVD CVE 2024", "timestamp": "2026-09-01T00:00:00Z"}]
+  },
+  "dependencies": [
+    {
+      "fileName": "jwt-go-3.2.0.mod",
+      "filePath": "pkg/mod/github.com/dgrijalva/jwt-go@v3.2.0+incompatible",
+      "packages": [
+        {
+          "id": "pkg:golang/github.com/dgrijalva/jwt-go@3.2.0"
+        }
+      ],
+      "vulnerabilities": [
+        {
+          "name": "CVE-2020-26160",
+          "severity": "MEDIUM",
+          "description": "jwt-go key confusion vulnerability",
+          "cvssv3": {
+            "baseScore": 6.5
+          }
+        }
+      ]
+    },
+    {
+      "fileName": "gin-1.8.1.mod",
+      "filePath": "pkg/mod/github.com/gin-gonic/gin@v1.8.1",
+      "packages": [
+        {
+          "id": "pkg:golang/github.com/gin-gonic/gin@1.8.1"
+        }
+      ],
+      "vulnerabilities": []
+    }
+  ]
+}

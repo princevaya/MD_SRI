@@ -53,19 +53,20 @@ func TestParseSonarQube(t *testing.T) {
 	// Expected based on reports/sonar.json:
 	// 1 blocker -> Critical (numeric 9.5)
 	// 1 critical -> High (numeric 8.0)
-	// 1 major -> Medium (numeric 5.5)
-	// 1 minor, 1 info -> Low (total 2, numeric 2.0)
+	// 1 major (BUG) -> Excluded
+	// 1 minor (CODE_SMELL) -> Excluded
+	// 1 info (CODE_SMELL) -> Excluded
 	if report.Counts.Critical != 1 {
 		t.Errorf("Expected 1 critical issue, got %d", report.Counts.Critical)
 	}
 	if report.Counts.High != 1 {
 		t.Errorf("Expected 1 high issue, got %d", report.Counts.High)
 	}
-	if report.Counts.Medium != 1 {
-		t.Errorf("Expected 1 medium issue, got %d", report.Counts.Medium)
+	if report.Counts.Medium != 0 {
+		t.Errorf("Expected 0 medium issue, got %d", report.Counts.Medium)
 	}
-	if report.Counts.Low != 2 {
-		t.Errorf("Expected 2 low issues, got %d", report.Counts.Low)
+	if report.Counts.Low != 0 {
+		t.Errorf("Expected 0 low issues, got %d", report.Counts.Low)
 	}
 
 	// Check that numeric severities are populated
@@ -91,7 +92,7 @@ func TestParseSonarQubeBytes(t *testing.T) {
 		t.Fatalf("ParseSonarQubeBytes failed: %v", err)
 	}
 
-	if report.Counts.Critical != 1 || report.Counts.High != 1 || report.Counts.Medium != 1 || report.Counts.Low != 2 {
+	if report.Counts.Critical != 1 || report.Counts.High != 1 || report.Counts.Medium != 0 || report.Counts.Low != 0 {
 		t.Errorf("Incorrect counts in parsed bytes report: %+v", report.Counts)
 	}
 }
@@ -253,5 +254,111 @@ func TestParseDependencyCheckXMLBytes(t *testing.T) {
 
 	if report.Counts.Critical != 1 || report.Counts.High != 1 || report.Counts.Medium != 1 || report.Counts.Low != 2 {
 		t.Errorf("Incorrect counts in XML parsed bytes: %+v", report.Counts)
+	}
+}
+
+func TestSonarQubeIssueFiltering_ExclusionAndInclusion(t *testing.T) {
+	cfg := getMockConfig()
+
+	// Synthetic SonarQube JSON issues list
+	data := []byte(`{
+		"issues": [
+			{"key": "vuln-1", "rule": "r1", "severity": "CRITICAL", "type": "VULNERABILITY"},
+			{"key": "bug-1", "rule": "r2", "severity": "MAJOR", "type": "BUG"},
+			{"key": "smell-1", "rule": "r3", "severity": "MINOR", "type": "CODE_SMELL"},
+			{"key": "hotspot-1", "rule": "r4", "severity": "INFO", "type": "SECURITY_HOTSPOT"}
+		]
+	}`)
+
+	report, err := ParseSonarQubeBytes(data, cfg)
+	if err != nil {
+		t.Fatalf("ParseSonarQubeBytes failed: %v", err)
+	}
+
+	// 1. Sonar VULNERABILITY inclusion
+	if len(report.Findings) != 1 {
+		t.Errorf("Expected exactly 1 parsed vulnerability finding, got %d", len(report.Findings))
+	}
+	if report.Findings[0].ID != "vuln-1" {
+		t.Errorf("Expected parsed finding to be 'vuln-1', got %s", report.Findings[0].ID)
+	}
+
+	// 2. Sonar BUG exclusion (should not increase counts or findings)
+	// 3. Sonar CODE_SMELL exclusion (should not increase counts or findings)
+	if report.Counts.Medium != 0 {
+		t.Errorf("Expected BUG (MAJOR -> Medium) to be excluded, but Medium count is %d", report.Counts.Medium)
+	}
+	if report.Counts.Low != 0 {
+		t.Errorf("Expected CODE_SMELL (MINOR -> Low) to be excluded, but Low count is %d", report.Counts.Low)
+	}
+}
+
+func TestNumericScoreValidation(t *testing.T) {
+	cfg := getMockConfig()
+
+	// Test negative score
+	scoreNeg := -1.5
+	_, _, _, err := MapSeverityAndScore("HIGH", &scoreNeg, cfg)
+	if err == nil {
+		t.Errorf("Expected error for negative score, got nil")
+	}
+
+	// Test score > 10.0
+	scoreLarge := 11.0
+	_, _, _, err = MapSeverityAndScore("CRITICAL", &scoreLarge, cfg)
+	if err == nil {
+		t.Errorf("Expected error for score > 10.0, got nil")
+	}
+}
+
+func TestUnknownSeverity(t *testing.T) {
+	cfg := getMockConfig()
+
+	_, _, _, err := MapSeverityAndScore("URGENT_CRITICAL", nil, cfg)
+	if err == nil {
+		t.Errorf("Expected error for unknown severity string, got nil")
+	}
+}
+
+func TestRealWorldRepositoryParsers(t *testing.T) {
+	cfg := getMockConfig()
+	repos := []string{
+		"spring-petclinic",
+		"juice-shop",
+		"flask-realworld",
+		"django-realworld",
+		"golang-gin-realworld",
+		"podinfo",
+	}
+
+	for _, repo := range repos {
+		basePath := "../../reproducibility/real_world_validation/reports/REAL_SCANNER_OUTPUT/" + repo
+
+		// 1. SonarQube
+		sonarRep, err := ParseSonarQube(basePath+"/sonar.json", cfg)
+		if err != nil {
+			t.Errorf("[%s] Failed to parse SonarQube report: %v", repo, err)
+		}
+		if sonarRep == nil || sonarRep.ToolName != "SonarQube" {
+			t.Errorf("[%s] Expected valid SonarQube report", repo)
+		}
+
+		// 2. Dependency-Check
+		depRep, err := ParseDependencyCheck(basePath+"/dependency.json", cfg)
+		if err != nil {
+			t.Errorf("[%s] Failed to parse Dependency-Check report: %v", repo, err)
+		}
+		if depRep == nil || depRep.ToolName != "OWASP Dependency Check" {
+			t.Errorf("[%s] Expected valid Dependency-Check report", repo)
+		}
+
+		// 3. Trivy
+		trivyRep, err := ParseTrivy(basePath+"/trivy.json", cfg)
+		if err != nil {
+			t.Errorf("[%s] Failed to parse Trivy report: %v", repo, err)
+		}
+		if trivyRep == nil || trivyRep.ToolName != "Trivy" {
+			t.Errorf("[%s] Expected valid Trivy report", repo)
+		}
 	}
 }

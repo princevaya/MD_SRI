@@ -1,0 +1,105 @@
+# Curated Public Open-Source Repository Corpus (24 Repositories)
+# Status values:
+#   - verified_in_reproducibility: Scanner outputs and evaluation results exist in reproducibility/real_world_validation/
+#   - pending_scan: Target identified; requires local SonarQube, OWASP Dependency-Check, and Trivy execution.
+
+repositories:
+  # --- Verified 6-Repository Baseline ---
+  - id: spring-petclinic
+    url: https://github.com/spring-projects/spring-petclinic
+    language: Java
+    status: verified_in_reproducibility
+  - id: juice-shop
+    url: https://github.com/juice-shop/juice-shop
+    language: TypeScript
+    status: verified_in_reproducibility
+  - id: flask-realworld
+    url: https://github.com/gothinkster/flask-realworld-example-app
+    language: Python
+    status: verified_in_reproducibility
+  - id: django-realworld
+    url: https://github.com/gothinkster/django-realworld-example-app
+    language: Python
+    status: verified_in_reproducibility
+  - id: golang-gin-realworld
+    url: https://github.com/gothinkster/golang-gin-realworld-example-app
+    language: Go
+    status: verified_in_reproducibility
+  - id: podinfo
+    url: https://github.com/stefanprodan/podinfo
+    language: Go
+    status: verified_in_reproducibility
+
+  # --- 18 Additional Public Repositories (Pending Scanner Execution) ---
+  - id: gin
+    url: https://github.com/gin-gonic/gin
+    language: Go
+    status: pending_scan
+  - id: fiber
+    url: https://github.com/gofiber/fiber
+    language: Go
+    status: pending_scan
+  - id: caddy
+    url: https://github.com/caddyserver/caddy
+    language: Go
+    status: pending_scan
+  - id: traefik
+    url: https://github.com/traefik/traefik
+    language: Go
+    status: pending_scan
+  - id: fastapi
+    url: https://github.com/fastapi/fastapi
+    language: Python
+    status: pending_scan
+  - id: requests
+    url: https://github.com/psf/requests
+    language: Python
+    status: pending_scan
+  - id: httpx
+    url: https://github.com/encode/httpx
+    language: Python
+    status: pending_scan
+  - id: express
+    url: https://github.com/expressjs/express
+    language: JavaScript
+    status: pending_scan
+  - id: nestjs
+    url: https://github.com/nestjs/nest
+    language: TypeScript
+    status: pending_scan
+  - id: fastify
+    url: https://github.com/fastify/fastify
+    language: JavaScript
+    status: pending_scan
+  - id: quarkus-quickstarts
+    url: https://github.com/quarkusio/quarkus-quickstarts
+    language: Java
+    status: pending_scan
+  - id: micronaut-core
+    url: https://github.com/micronaut-projects/micronaut-core
+    language: Java
+    status: pending_scan
+  - id: keycloak
+    url: https://github.com/keycloak/keycloak
+    language: Java
+    status: pending_scan
+  - id: ripgrep
+    url: https://github.com/BurntSushi/ripgrep
+    language: Rust
+    status: pending_scan
+  - id: axum
+    url: https://github.com/tokio-rs/axum
+    language: Rust
+    status: pending_scan
+  - id: rails-realworld
+    url: https://github.com/gothinkster/rails-realworld-example-app
+    language: Ruby
+    status: pending_scan
+  - id: prometheus
+    url: https://github.com/prometheus/prometheus
+    language: Go
+    status: pending_scan
+  - id: alertmanager
+    url: https://github.com/prometheus/alertmanager
+    language: Go
+    status: pending_scan

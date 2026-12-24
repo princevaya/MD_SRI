@@ -1,0 +1,40 @@
+{
+  "dependencies": [
+    {
+      "fileName": "lib-4.jar",
+      "packages": [
+        {
+          "id": "pkg:maven/lib-4@1.0.0"
+        }
+      ],
+      "vulnerabilities": [
+        {
+          "name": "CVE-2026-build_789_53-dep-med-0",
+          "severity": "MEDIUM",
+          "description": "Medium library issue [EXPLOITABLE: false]",
+          "cvssv3": {
+            "baseScore": 5.5
+          }
+        }
+      ]
+    },
+    {
+      "fileName": "lib-0.jar",
+      "packages": [
+        {
+          "id": "pkg:maven/lib-0@1.0.0"
+        }
+      ],
+      "vulnerabilities": [
+        {
+          "name": "CVE-2026-build_789_53-dep-med-1",
+          "severity": "MEDIUM",
+          "description": "Medium library issue [EXPLOITABLE: false]",
+          "cvssv3": {
+            "baseScore": 5.5
+          }
+        }
+      ]
+    }
+  ]
+}

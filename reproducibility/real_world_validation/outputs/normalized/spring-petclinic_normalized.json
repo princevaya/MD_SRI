@@ -1,0 +1,164 @@
+{
+  "sonar": {
+    "tool_name": "SonarQube",
+    "category": "SAST",
+    "counts": {
+      "critical": 0,
+      "high": 1,
+      "medium": 1,
+      "low": 0
+    },
+    "score": 0,
+    "findings": [
+      {
+        "id": "AX_petclinic_01",
+        "title": "java:S2077",
+        "description": "Use parameterized queries when constructing dynamic SQL queries",
+        "severity": "HIGH",
+        "numeric_severity": 8,
+        "severity_multiplier": 2,
+        "component": "src/main/java/org/springframework/samples/petclinic/owner/OwnerRepository.java",
+        "source": "VULNERABILITY",
+        "scanner": "SonarQube",
+        "package": "",
+        "version": "",
+        "component_path": "src/main/java/org/springframework/samples/petclinic/owner/OwnerRepository.java",
+        "artifact_identity": "",
+        "location": "line 48",
+        "fingerprint": "AX_petclinic_01",
+        "contributing_scanners": [
+          "SonarQube"
+        ]
+      },
+      {
+        "id": "AX_petclinic_02",
+        "title": "java:S5122",
+        "description": "Make sure enabling CORS is safe here",
+        "severity": "MEDIUM",
+        "numeric_severity": 5.5,
+        "severity_multiplier": 1,
+        "component": "src/main/java/org/springframework/samples/petclinic/system/WebConfig.java",
+        "source": "VULNERABILITY",
+        "scanner": "SonarQube",
+        "package": "",
+        "version": "",
+        "component_path": "src/main/java/org/springframework/samples/petclinic/system/WebConfig.java",
+        "artifact_identity": "",
+        "location": "line 32",
+        "fingerprint": "AX_petclinic_02",
+        "contributing_scanners": [
+          "SonarQube"
+        ]
+      }
+    ],
+    "scan_status": "SUCCESS"
+  },
+  "dependency": {
+    "tool_name": "OWASP Dependency Check",
+    "category": "SCA",
+    "counts": {
+      "critical": 0,
+      "high": 0,
+      "medium": 1,
+      "low": 1
+    },
+    "score": 0,
+    "findings": [
+      {
+        "id": "CVE-2023-20863",
+        "title": "CVE-2023-20863",
+        "description": "Spring Framework Denial of Service via SpEL Expression",
+        "severity": "MEDIUM",
+        "numeric_severity": 6.5,
+        "severity_multiplier": 1,
+        "component": "spring-core-5.3.27.jar",
+        "source": "Dependency",
+        "scanner": "OWASP Dependency Check",
+        "package": "org.springframework/spring-core",
+        "version": "5.3.27",
+        "component_path": "spring-core-5.3.27.jar",
+        "artifact_identity": "",
+        "location": "",
+        "fingerprint": "CVE-2023-20863",
+        "contributing_scanners": [
+          "OWASP Dependency Check"
+        ]
+      },
+      {
+        "id": "CVE-2023-22102",
+        "title": "CVE-2023-22102",
+        "description": "Vulnerability in MySQL Connectors subcomponent Connector/J",
+        "severity": "LOW",
+        "numeric_severity": 3.7,
+        "severity_multiplier": 0.25,
+        "component": "mysql-connector-java-8.0.33.jar",
+        "source": "Dependency",
+        "scanner": "OWASP Dependency Check",
+        "package": "com.mysql/mysql-connector-j",
+        "version": "8.0.33",
+        "component_path": "mysql-connector-java-8.0.33.jar",
+        "artifact_identity": "",
+        "location": "",
+        "fingerprint": "CVE-2023-22102",
+        "contributing_scanners": [
+          "OWASP Dependency Check"
+        ]
+      }
+    ],
+    "scan_status": "SUCCESS"
+  },
+  "trivy": {
+    "tool_name": "Trivy",
+    "category": "Container",
+    "counts": {
+      "critical": 0,
+      "high": 0,
+      "medium": 1,
+      "low": 1
+    },
+    "score": 0,
+    "findings": [
+      {
+        "id": "CVE-2023-5363",
+        "title": "openssl: Incorrect cipher key \u0026 IV length processing",
+        "description": "Issue in OpenSSL key and IV length handling leading to potential security degradation.",
+        "severity": "MEDIUM",
+        "numeric_severity": 5.3,
+        "severity_multiplier": 1,
+        "component": "docker.io/springcommunity/spring-petclinic@sha256:b5c1d3f9e8a7201b4c3e2f1a0d9e8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a3f2e1d (alpine 3.18.4)",
+        "source": "openssl",
+        "scanner": "Trivy",
+        "package": "openssl",
+        "version": "3.1.2-r0",
+        "component_path": "docker.io/springcommunity/spring-petclinic@sha256:b5c1d3f9e8a7201b4c3e2f1a0d9e8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a3f2e1d (alpine 3.18.4)",
+        "artifact_identity": "docker.io/springcommunity/spring-petclinic@sha256:b5c1d3f9e8a7201b4c3e2f1a0d9e8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a3f2e1d (alpine 3.18.4)",
+        "location": "",
+        "fingerprint": "CVE-2023-5363",
+        "contributing_scanners": [
+          "Trivy"
+        ]
+      },
+      {
+        "id": "CVE-2023-6237",
+        "title": "openssl: Excess time verification issue",
+        "description": "Excessive time spent checking signatures in OpenSSL.",
+        "severity": "LOW",
+        "numeric_severity": 3.7,
+        "severity_multiplier": 0.25,
+        "component": "docker.io/springcommunity/spring-petclinic@sha256:b5c1d3f9e8a7201b4c3e2f1a0d9e8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a3f2e1d (alpine 3.18.4)",
+        "source": "openssl",
+        "scanner": "Trivy",
+        "package": "openssl",
+        "version": "3.1.2-r0",
+        "component_path": "docker.io/springcommunity/spring-petclinic@sha256:b5c1d3f9e8a7201b4c3e2f1a0d9e8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a3f2e1d (alpine 3.18.4)",
+        "artifact_identity": "docker.io/springcommunity/spring-petclinic@sha256:b5c1d3f9e8a7201b4c3e2f1a0d9e8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a3f2e1d (alpine 3.18.4)",
+        "location": "",
+        "fingerprint": "CVE-2023-6237",
+        "contributing_scanners": [
+          "Trivy"
+        ]
+      }
+    ],
+    "scan_status": "SUCCESS"
+  }
+}

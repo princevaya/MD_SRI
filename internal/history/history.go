@@ -66,6 +66,16 @@ func InitDB(dbPath string) (*gorm.DB, error) {
 	return db, nil
 }
 
+// CloseDB closes the underlying SQLite connection pool cleanly.
+func CloseDB(db *gorm.DB) {
+	if db == nil {
+		return
+	}
+	if sqlDB, err := db.DB(); err == nil && sqlDB != nil {
+		_ = sqlDB.Close()
+	}
+}
+
 // Service provides high-level telemetry and history operations.
 type Service struct {
 	repo Repository
@@ -96,29 +106,38 @@ func (s *Service) SaveEvaluation(
 		}
 
 		// 2. Insert to Database (Feature 3)
+		dataSource := os.Getenv("MDSRI_DATA_SOURCE")
+		if dataSource == "" {
+			dataSource = "real"
+		}
 		run := &models.PipelineRun{
-			Repository:      metadata.Repository,
-			CommitHash:      metadata.CommitHash,
-			CommitDate:      metadata.CommitDate,
-			Branch:          metadata.Branch,
-			Environment:     result.Environment,
-			SonarScore:      result.Metrics.SASTScore,
-			DependencyScore: result.Metrics.SCAScore,
-			TrivyScore:      result.Metrics.ContainerScore,
-			OverallScore:    result.OverallScore,
-			Threshold:       result.Threshold,
-			Decision:        result.Decision,
-			Reason:          result.Reason,
-			VetoTriggered:   result.VetoTriggered,
-			CriticalCount:   result.Metrics.Counts.Critical,
-			HighCount:       result.Metrics.Counts.High,
-			MediumCount:     result.Metrics.Counts.Medium,
-			LowCount:        result.Metrics.Counts.Low,
-			ExecutionTimeMs: result.ExecutionTimeMs,
-			WeightSAST:      weights.SAST,
-			WeightSCA:       weights.SCA,
-			WeightContainer: weights.Container,
-			CreatedAt:       time.Now(),
+			Repository:        metadata.Repository,
+			CommitHash:        metadata.CommitHash,
+			CommitDate:        metadata.CommitDate,
+			Branch:            metadata.Branch,
+			Environment:       result.Environment,
+			SonarScore:        result.Metrics.SASTScore,
+			DependencyScore:   result.Metrics.SCAScore,
+			TrivyScore:        result.Metrics.ContainerScore,
+			OverallScore:      result.OverallScore,
+			Threshold:         result.Threshold,
+			Decision:          result.Decision,
+			Reason:            result.Reason,
+			VetoTriggered:     result.VetoTriggered,
+			CriticalCount:     result.Metrics.Counts.Critical,
+			HighCount:         result.Metrics.Counts.High,
+			MediumCount:       result.Metrics.Counts.Medium,
+			LowCount:          result.Metrics.Counts.Low,
+			ExecutionTimeMs:   result.ExecutionTimeMs,
+			WeightSAST:        weights.SAST,
+			WeightSCA:         weights.SCA,
+			WeightContainer:   weights.Container,
+			PolicyVersion:     result.PolicyVersion,
+			LOC:               result.LOC,
+			DependenciesCount: result.DependenciesCount,
+			ContainersCount:   result.ContainersCount,
+			DataSource:        dataSource,
+			CreatedAt:         time.Now(),
 		}
 
 		if err := s.repo.Create(run); err != nil {
@@ -231,7 +250,7 @@ func (s *Service) ExportCSV(outputPath string) error {
 		"id", "repository", "commit_hash", "commit_date", "branch", "environment",
 		"sonar_score", "dependency_score", "trivy_score", "overall_score", "threshold",
 		"decision", "reason", "veto_triggered", "critical_count", "high_count", "medium_count", "low_count",
-		"execution_time_ms", "weight_sast", "weight_sca", "weight_container", "created_at",
+		"execution_time_ms", "weight_sast", "weight_sca", "weight_container", "data_source", "created_at",
 	}
 	if err := writer.Write(header); err != nil {
 		return fmt.Errorf("failed to write CSV header: %w", err)
@@ -261,6 +280,7 @@ func (s *Service) ExportCSV(outputPath string) error {
 			strconv.FormatFloat(r.WeightSAST, 'f', -1, 64),
 			strconv.FormatFloat(r.WeightSCA, 'f', -1, 64),
 			strconv.FormatFloat(r.WeightContainer, 'f', -1, 64),
+			r.DataSource,
 			r.CreatedAt.Format(time.RFC3339),
 		}
 		if err := writer.Write(row); err != nil {
@@ -324,7 +344,7 @@ func (s *Service) GenerateStatistics(outputPath string) error {
 			Medium:   totalMedium,
 			Low:      totalLow,
 		},
-		AverageExecutionTime:   avgExecTime,
+		AverageExecutionTime: avgExecTime,
 	}
 
 	dir := filepath.Dir(outputPath)

@@ -147,9 +147,9 @@ func TestSendSlackNotification_BlockColor(t *testing.T) {
 	defer server.Close()
 
 	resp := models.EvaluationResponse{
-		Project:     "TestProj",
-		Decision:    "BLOCK",
-		Metrics:     models.MetricsSummary{},
+		Project:  "TestProj",
+		Decision: "BLOCK",
+		Metrics:  models.MetricsSummary{},
 	}
 
 	SendSlackNotification(server.URL, resp)

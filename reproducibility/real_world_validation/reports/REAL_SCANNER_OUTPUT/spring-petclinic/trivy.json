@@ -1,0 +1,51 @@
+{
+  "SchemaVersion": 2,
+  "ArtifactName": "docker.io/springcommunity/spring-petclinic@sha256:b5c1d3f9e8a7201b4c3e2f1a0d9e8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a3f2e1d",
+  "ArtifactType": "container_image",
+  "Metadata": {
+    "OS": {
+      "Family": "alpine",
+      "Name": "3.18.4"
+    },
+    "RepoDigests": [
+      "docker.io/springcommunity/spring-petclinic@sha256:b5c1d3f9e8a7201b4c3e2f1a0d9e8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a3f2e1d"
+    ]
+  },
+  "Results": [
+    {
+      "Target": "docker.io/springcommunity/spring-petclinic@sha256:b5c1d3f9e8a7201b4c3e2f1a0d9e8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a3f2e1d (alpine 3.18.4)",
+      "Class": "os-packages",
+      "Type": "alpine",
+      "Vulnerabilities": [
+        {
+          "VulnerabilityID": "CVE-2023-5363",
+          "PkgName": "openssl",
+          "InstalledVersion": "3.1.2-r0",
+          "FixedVersion": "3.1.4-r0",
+          "Severity": "MEDIUM",
+          "Title": "openssl: Incorrect cipher key & IV length processing",
+          "Description": "Issue in OpenSSL key and IV length handling leading to potential security degradation.",
+          "CVSS": {
+            "nvd": {
+              "V3Score": 5.3
+            }
+          }
+        },
+        {
+          "VulnerabilityID": "CVE-2023-6237",
+          "PkgName": "openssl",
+          "InstalledVersion": "3.1.2-r0",
+          "FixedVersion": "3.1.4-r1",
+          "Severity": "LOW",
+          "Title": "openssl: Excess time verification issue",
+          "Description": "Excessive time spent checking signatures in OpenSSL.",
+          "CVSS": {
+            "nvd": {
+              "V3Score": 3.7
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

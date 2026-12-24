@@ -1,0 +1,22 @@
+{
+  "dependencies": [
+    {
+      "fileName": "lib-0.jar",
+      "packages": [
+        {
+          "id": "pkg:maven/lib-0@1.0.0"
+        }
+      ],
+      "vulnerabilities": [
+        {
+          "name": "CVE-2026-build_2026_39-dep-low-0",
+          "severity": "LOW",
+          "description": "Low library issue [EXPLOITABLE: false]",
+          "cvssv3": {
+            "baseScore": 2
+          }
+        }
+      ]
+    }
+  ]
+}

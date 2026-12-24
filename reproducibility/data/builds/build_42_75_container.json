@@ -1,0 +1,22 @@
+{
+  "Results": [
+    {
+      "Target": "container-image-1",
+      "Vulnerabilities": [
+        {
+          "VulnerabilityID": "CVE-2026-build_42_75-trivy-high-0",
+          "PkgName": "pkg-10",
+          "InstalledVersion": "1.0.0",
+          "Severity": "HIGH",
+          "Title": "High container issue",
+          "Description": "High [EXPLOITABLE: false]",
+          "CVSS": {
+            "nvd": {
+              "V3Score": 8
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

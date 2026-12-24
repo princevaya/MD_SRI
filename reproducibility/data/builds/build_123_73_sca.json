@@ -1,0 +1,22 @@
+{
+  "dependencies": [
+    {
+      "fileName": "lib-2.jar",
+      "packages": [
+        {
+          "id": "pkg:maven/lib-2@1.0.0"
+        }
+      ],
+      "vulnerabilities": [
+        {
+          "name": "CVE-2026-build_123_73-dep-high-0",
+          "severity": "HIGH",
+          "description": "High library issue [EXPLOITABLE: false]",
+          "cvssv3": {
+            "baseScore": 8
+          }
+        }
+      ]
+    }
+  ]
+}

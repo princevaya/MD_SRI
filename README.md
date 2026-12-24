@@ -1,177 +1,134 @@
-# MD-SRI Engine (Multi-Dimensional Security Risk Index)
+# MD-SRI (Multi-Dimensional Security Risk Index)
 
-[![Go Version](https://img.shields.io/badge/Go-1.24%2B-blue.svg)](https://golang.org)
-[![Framework](https://img.shields.io/badge/Framework-Fiber%20v2-green.svg)](https://gofiber.io)
-[![Status](https://img.shields.io/badge/Status-Production--Ready-brightgreen.svg)]()
+MD-SRI is a Go-based, policy-driven DevSecOps security evaluation engine that combines SAST, SCA, and container security findings into unified risk scores and automated CI/CD deployment decisions.
 
-The **MD-SRI (Multi-Dimensional Security Risk Index) Engine** is a research-oriented DevSecOps security assessment framework designed for IEEE cybersecurity papers. It solves the problem of security report aggregation by parsing outputs from multiple independent scanning tools (SAST, SCA, and Container scan), projecting the vulnerabilities into a unified risk scale, applying customized weights, evaluating the total score against environment-specific risk thresholds, and enforcing hard veto rules to automatically output a deployment decision (`PASS` or `BLOCK`).
+> **Project Status**: `v0.9.0-dev` (Pre-1.0). See [ROADMAP.md](ROADMAP.md) and [docs/REPOSITORY_AUDIT.md](docs/REPOSITORY_AUDIT.md) for current readiness details.
 
 ---
 
-## 🏛️ System Architecture
+## Problem Statement
 
-The following Mermaid sequence diagram depicts the flow of reports and the evaluation pipeline:
+CI/CD pipelines typically run independent scanners—SAST (SonarQube), SCA (OWASP Dependency-Check), and Container Security (Trivy)—that produce incompatible formats, overlapping CVE reports, and isolated pass/fail gates. MD-SRI normalizes these outputs into a single deterministic, fail-closed policy decision (`PASS`, `BLOCK`, or `EVALUATION_ERROR`).
+
+## Key Features
+
+- **Multi-Scanner Parsers**: SonarQube JSON, OWASP Dependency-Check JSON & XML (auto-detected), and Trivy JSON with strict CVSS `[0.0, 10.0]` validation.
+- **Cross-Scanner Deduplication**: SHA-256 canonical identity keys with primary-source attribution (`SAST > SCA > Container`) and max-CVSS conflict resolution.
+- **Project-Size-Aware Thresholds (Model G)**: Scales environment thresholds logarithmically with project size ($N = \text{LOC} + 100 \cdot \text{deps} + 1000 \cdot \text{containers}$).
+- **Hard Veto & Fail-Closed Guarantees**: Immediate `BLOCK` on Critical (or optional High) findings; `EVALUATION_ERROR` (exit `2`) on missing required scans, malformed payloads, or mutable container tags (`@sha256:` enforcement).
+- **CLI, REST API & Dashboard**: Single Go binary with `evaluate`, `server`, and `export` commands, Fiber v2 REST API, Bootstrap HTML dashboard, and optional Slack webhooks.
+- **Telemetry & Reproducibility**: Async SQLite logging (`database/mdsri.db`), archived reports, and validated CSV/JSON exports.
+
+---
+
+## Architecture
 
 ```mermaid
-sequenceDiagram
-    participant CI as CI/CD Pipeline (Jenkins)
-    participant Engine as MD-SRI Engine
-    participant Parser as Report Parsers
-    participant Calc as Severity/Category Calculator
-    participant Policy as Policy Engine
-
-    CI->>Engine: Run Evaluation (CLI or REST API)
-    Engine->>Parser: Load & Parse Raw Reports (Sonar, SCA, Trivy)
-    Parser-->>Engine: Standardized Severity Counts & Findings
-    Engine->>Calc: Compute Individual & Aggregate MD-SRI Score
-    Calc-->>Engine: MD-SRI Score + Step-by-Step Formula Trace
-    Engine->>Policy: Evaluate Score against Env Threshold + Vetoes
-    Policy-->>Engine: Decision (PASS/BLOCK) & Policy Reason
-    Engine->>CI: Return Exit Status (0 = PASS, 1 = BLOCK) & JSON Report
+flowchart LR
+    CLI["CLI (cmd/main.go)"] --> Parser["internal/parser"]
+    API["Fiber REST API (internal/server)"] --> Parser
+    Parser --> Eval["internal/evaluator"]
+    Eval --> Dedup["DeduplicateAndAttribute"]
+    Dedup --> Calc["internal/calculator"]
+    Calc --> Eval
+    Eval --> Decision["PASS / BLOCK / EVALUATION_ERROR"]
+    Eval --> History["internal/history (SQLite)"]
 ```
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for full package details.
 
 ---
 
-## ⚙️ How it Works
+## Risk Calculation Methodology
 
-### 1. Severity Score Calculation
-For each individual tool (SAST, SCA, Container), the raw tool score is computed based on severity weights defined in the YAML configuration:
-
-$$\text{ToolScore} = (\text{Critical} \times W_{crit}) + (\text{High} \times W_{high}) + (\text{Medium} \times W_{med}) + (\text{Low} \times W_{low})$$
-
-*Default Config Weights:*
-- **Critical**: 4.0
-- **High**: 2.0
-- **Medium**: 1.0
-- **Low**: 0.25
-
-### 2. Multi-Dimensional Aggregate Index
-The overall **MD-SRI** score is calculated using category weights corresponding to the depth of the scan dimensions:
-
-$$\text{MD-SRI} = (\text{SASTScore} \times W_{sast}) + (\text{SCAScore} \times W_{sca}) + (\text{ContainerScore} \times W_{container})$$
-
-*Default Category Weights:*
-- **SAST (SonarQube)**: 30% ($0.30$)
-- **SCA (OWASP Dependency Check)**: 30% ($0.30$)
-- **Container (Trivy)**: 40% ($0.40$)
-
-### 3. Policy Verdict
-The calculated MD-SRI is compared against environment-specific maximum allowable thresholds:
-- **Development**: 20.0
-- **Testing**: 15.0
-- **Staging**: 12.0
-- **Production**: 8.0
-
-If the score exceeds the threshold, or if a **hard veto rule** is violated (e.g., any Critical vulnerability exists while `veto_on_critical` is active), the deployment is **BLOCKED**. Otherwise, it **PASSES**.
+1. **Per-Tool Score**: Each finding contributes $\text{NumericSeverity} \times W_{\text{severity}}$ (default weights: Critical `4.0`, High `2.0`, Medium `1.0`, Low `0.25`).
+2. **Aggregate MD-SRI**:
+   $$\text{MD-SRI} = (\text{SASTScore} \times 0.30) + (\text{SCAScore} \times 0.30) + (\text{ContainerScore} \times 0.40)$$
+3. **Model G Threshold**: When size metrics are provided ($N > 0$), $\Theta_G = \Theta_{\text{base}} \cdot \ln(e + N / 5000)$.
+4. **Decision**: `EVALUATION_ERROR` if required evidence is missing/invalid; `BLOCK` if a hard veto triggers or $\text{MD-SRI} > \Theta_G$; otherwise `PASS`.
 
 ---
 
-## 🛠️ Project Structure
-
-```
-mdsri-engine/
-├── cmd/
-│   └── main.go              # App CLI / Server Entrypoint
-├── configs/
-│   └── config.yaml          # Severity, Category weights and policy configs
-├── internal/
-│   ├── calculator/          # MD-SRI score calculation logic
-│   ├── models/              # Unified domain representations
-│   ├── parser/              # JSON parsers (Sonar, Dep-Check, Trivy)
-│   ├── policy/              # Environment thresholds & veto enforcements
-│   ├── server/              # Fiber REST API server
-│   └── utils/               # Configuration loading utils
-├── reports/                 # Raw scanner reports directory
-├── templates/
-│   └── dashboard.html       # Dynamic Bootstrap dashboard HTML
-├── output/                  # Generated JSON execution reports
-├── Dockerfile               # Production multi-stage build definition
-└── docker-compose.yml       # Docker compose orchestration definition
-```
-
----
-
-## 🚀 Getting Started
-
-### Prerequisites
-- **Go 1.24+**
-- **Docker** (optional)
+## Quick Start
 
 ### Installation
-Clone the repository and download Go dependencies:
+
 ```bash
-go mod tidy
+git clone https://github.com/princevaya/MD_SRI.git
+cd MD_SRI
+cp .env.example .env
+go build -ldflags="-w -s" -o mdsri ./cmd
 ```
 
----
+### CLI Evaluation
 
-## 💻 CLI Usage
-
-The engine compiles into a single CLI tool with `server` and `evaluate` commands.
-
-### Evaluate Local Scan Reports
-Execute the tool evaluation against a target environment (e.g., `production`):
 ```bash
-go run cmd/main.go evaluate \
+./mdsri evaluate \
   --env production \
+  --project my-service \
   --sonar reports/sonar.json \
   --dependency reports/dependency.json \
   --trivy reports/trivy.json
 ```
 
-**Jenkins Integration:**
-The engine automatically exits with:
-- `0` if decision is **PASS**
-- `1` if decision is **BLOCK**
-This allows CI pipelines to block deployment steps directly.
+Exit codes: `0` (`PASS`), `1` (`BLOCK`), `2` (`EVALUATION_ERROR`). See [docs/CLI.md](docs/CLI.md).
+
+### REST API & Dashboard
+
+```bash
+./mdsri server --port 9091 --config configs/config.yaml
+```
+
+Upload reports via `multipart/form-data`:
+
+```bash
+curl -X POST http://localhost:9091/evaluate \
+  -F "project=my-service" \
+  -F "environment=production" \
+  -F "sonar=@reports/sonar.json" \
+  -F "dependency=@reports/dependency.json" \
+  -F "trivy=@reports/trivy.json"
+```
+
+Open the dashboard at `http://localhost:9091/dashboard`. See [docs/API.md](docs/API.md).
+
+### Docker
+
+```bash
+docker compose up --build -d
+```
 
 ---
 
-## 🌐 REST API & Dashboard
+## Testing
 
-### Start Web Server
-Launch the REST server on port `9091` (default):
 ```bash
-go run cmd/main.go server --port 9091
+go fmt ./...
+go vet ./...
+go test -race -cover ./cmd ./internal/...
 ```
 
-### API Endpoint: Evaluator Webhook
-* **Route:** `POST /evaluate`
-* **Content-Type:** `application/json`
-* **Request:**
-  ```json
-  {
-    "project": "Demo application",
-    "environment": "production",
-    "sonar": "reports/sonar.json",
-    "dependency": "reports/dependency.json",
-    "trivy": "reports/trivy.json"
-  }
-  ```
-* **Response:**
-  ```json
-  {
-    "overall_score": 3.7,
-    "decision": "PASS",
-    "reason": "Overall MD-SRI score (3.70) is within production threshold (8.00)."
-  }
-  ```
+## Documentation
 
-### HTML Web Dashboard
-Open the interactive, dark-themed metrics dashboard in your web browser:
-```
-http://localhost:9091/dashboard
-```
+- [Architecture](docs/ARCHITECTURE.md)
+- [Installation](docs/INSTALLATION.md)
+- [Configuration](docs/CONFIGURATION.md)
+- [REST API](docs/API.md)
+- [CLI Reference](docs/CLI.md)
+- [Security Model](docs/SECURITY_MODEL.md)
+- [Benchmarking & Telemetry](docs/BENCHMARKING.md)
+- [Repository Audit](docs/REPOSITORY_AUDIT.md)
+- [Open-Source Application Notes](docs/OPEN_SOURCE_APPLICATION.md)
 
-It visualizes the overall risk metrics, category contributions, raw severity distributions, and shows a search/detail table of all vulnerabilities compiled across the tools.
+## Security & Contributing
 
----
+- Please report security vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
+- Contributions are welcome! Read [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 
-## 🐳 Docker Deployment
+## License
 
-Build and spin up the engine container locally using docker-compose:
-```bash
-docker-compose up --build -d
-```
-The application will start, serving the Web API and dashboard on `http://localhost:9091`.
-Generated reports are synchronized back to the host machine in the `./output` directory.
+An Apache-2.0 [LICENSE](LICENSE) draft has been prepared and is **pending explicit owner approval**.
+
+## Citation
+
+If you use MD-SRI in academic or engineering work, see [CITATION.cff](CITATION.cff).

@@ -5,20 +5,28 @@ import (
 	"encoding/xml"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"strings"
 
-	"github.com/rs/zerolog/log"
 	"mdsri-engine/internal/models"
 )
 
 // MapSeverityAndScore resolves the numeric severity, severity band, and multiplier for a finding.
-func MapSeverityAndScore(rawSeverity string, parsedScore *float64, cfg *models.Config) (models.Severity, float64, float64) {
+func MapSeverityAndScore(rawSeverity string, parsedScore *float64, cfg *models.Config) (models.Severity, float64, float64, error) {
+	if cfg == nil {
+		return "", 0, 0, fmt.Errorf("configuration cannot be nil")
+	}
 	var score float64
 	var band models.Severity
 
-	if parsedScore != nil && *parsedScore >= 0.0 {
-		score = *parsedScore
+	if parsedScore != nil {
+		val := *parsedScore
+		// Numeric Score Validation: Allowed 0.0 <= score <= 10.0. No silent clamping.
+		if val < 0.0 || val > 10.0 || math.IsNaN(val) || math.IsInf(val, 0) {
+			return "", 0, 0, fmt.Errorf("invalid numeric score: %f", val)
+		}
+		score = val
 		// Classify band from numeric score based on configured boundaries
 		if score >= cfg.SeverityBoundaries.Critical {
 			band = models.SeverityCritical
@@ -41,13 +49,12 @@ func MapSeverityAndScore(rawSeverity string, parsedScore *float64, cfg *models.C
 		case "MEDIUM", "MED":
 			band = models.SeverityMedium
 			score = cfg.DefaultNumericSeverities.Medium
-		case "LOW", "UNKNOWN":
+		case "LOW":
 			band = models.SeverityLow
 			score = cfg.DefaultNumericSeverities.Low
 		default:
-			log.Warn().Str("severity", rawSeverity).Msg("Unknown severity, defaulting to LOW")
-			band = models.SeverityLow
-			score = cfg.DefaultNumericSeverities.Low
+			// Unknown severity -> EVALUATION_ERROR
+			return "", 0, 0, fmt.Errorf("unknown severity level: %s", rawSeverity)
 		}
 	}
 
@@ -64,7 +71,7 @@ func MapSeverityAndScore(rawSeverity string, parsedScore *float64, cfg *models.C
 		mult = cfg.SeverityWeights.Low
 	}
 
-	return band, score, mult
+	return band, score, mult, nil
 }
 
 // SonarQube JSON schema mapping
@@ -75,6 +82,7 @@ type sonarIssue struct {
 	Component string `json:"component"`
 	Message   string `json:"message"`
 	Type      string `json:"type"`
+	Line      int    `json:"line"`
 }
 
 type sonarResponse struct {
@@ -96,6 +104,11 @@ func ParseSonarQubeBytes(data []byte, cfg *models.Config) (*models.ToolReport, e
 	}
 
 	for _, issue := range resp.Issues {
+		// Filtering Rule: Only include issues explicitly classified as security vulnerabilities (type: VULNERABILITY). Exclude BUG and CODE_SMELL.
+		if strings.ToUpper(issue.Type) != "VULNERABILITY" {
+			continue
+		}
+
 		// Translate SonarQube labels to standard severity bands
 		var stdSev string
 		switch strings.ToUpper(issue.Severity) {
@@ -108,11 +121,13 @@ func ParseSonarQubeBytes(data []byte, cfg *models.Config) (*models.ToolReport, e
 		case "MINOR", "INFO":
 			stdSev = "LOW"
 		default:
-			log.Warn().Str("severity", issue.Severity).Msg("Unknown SonarQube severity, defaulting to LOW")
-			stdSev = "LOW"
+			return nil, fmt.Errorf("unknown SonarQube severity: %s", issue.Severity)
 		}
 
-		band, score, mult := MapSeverityAndScore(stdSev, nil, cfg)
+		band, score, mult, err := MapSeverityAndScore(stdSev, nil, cfg)
+		if err != nil {
+			return nil, fmt.Errorf("failed to map SonarQube severity for issue %s: %w", issue.Key, err)
+		}
 
 		switch band {
 		case models.SeverityCritical:
@@ -125,15 +140,24 @@ func ParseSonarQubeBytes(data []byte, cfg *models.Config) (*models.ToolReport, e
 			report.Counts.Low++
 		}
 
+		loc := "line 0"
+		if issue.Line > 0 {
+			loc = fmt.Sprintf("line %d", issue.Line)
+		}
 		report.Findings = append(report.Findings, models.Finding{
-			ID:                 issue.Key,
-			Title:              issue.Rule,
-			Description:        issue.Message,
-			Severity:           band,
-			NumericSeverity:    score,
-			SeverityMultiplier: mult,
-			Component:          issue.Component,
-			Source:             issue.Type,
+			ID:                   issue.Key,
+			Title:                issue.Rule,
+			Description:          issue.Message,
+			Severity:             band,
+			NumericSeverity:      score,
+			SeverityMultiplier:   mult,
+			Component:            issue.Component,
+			Source:               issue.Type,
+			Scanner:              "SonarQube",
+			ComponentPath:        issue.Component,
+			Location:             loc,
+			Fingerprint:          issue.Key,
+			ContributingScanners: []string{"SonarQube"},
 		})
 	}
 
@@ -175,8 +199,13 @@ type depVulnerability struct {
 	CvssV2      *depCvssV2 `json:"cvssv2"`
 }
 
+type depPackage struct {
+	ID string `json:"id"`
+}
+
 type depDependency struct {
 	FileName        string             `json:"fileName"`
+	Packages        []depPackage       `json:"packages"`
 	Vulnerabilities []depVulnerability `json:"vulnerabilities"`
 }
 
@@ -243,7 +272,10 @@ func ParseDependencyCheckJSONBytes(data []byte, cfg *models.Config) (*models.Too
 				cvssScore = &v
 			}
 
-			band, score, mult := MapSeverityAndScore(vuln.Severity, cvssScore, cfg)
+			band, score, mult, err := MapSeverityAndScore(vuln.Severity, cvssScore, cfg)
+			if err != nil {
+				return nil, fmt.Errorf("failed to map dependency check severity: %w", err)
+			}
 
 			switch band {
 			case models.SeverityCritical:
@@ -256,15 +288,25 @@ func ParseDependencyCheckJSONBytes(data []byte, cfg *models.Config) (*models.Too
 				report.Counts.Low++
 			}
 
+			pkgName, pkgVer := ParsePackageAndVersion(dep.FileName, "")
+			if len(dep.Packages) > 0 {
+				pkgName, pkgVer = ParsePackageAndVersion(dep.FileName, dep.Packages[0].ID)
+			}
 			report.Findings = append(report.Findings, models.Finding{
-				ID:                 vuln.Name,
-				Title:              vuln.Name,
-				Description:        vuln.Description,
-				Severity:           band,
-				NumericSeverity:    score,
-				SeverityMultiplier: mult,
-				Component:          dep.FileName,
-				Source:             "Dependency",
+				ID:                   vuln.Name,
+				Title:                vuln.Name,
+				Description:          vuln.Description,
+				Severity:             band,
+				NumericSeverity:      score,
+				SeverityMultiplier:   mult,
+				Component:            dep.FileName,
+				Source:               "Dependency",
+				Scanner:              "OWASP Dependency Check",
+				Package:              pkgName,
+				Version:              pkgVer,
+				ComponentPath:        dep.FileName,
+				Fingerprint:          vuln.Name,
+				ContributingScanners: []string{"OWASP Dependency Check"},
 			})
 		}
 	}
@@ -317,7 +359,10 @@ func ParseDependencyCheckXMLBytes(data []byte, cfg *models.Config) (*models.Tool
 				rawSev = vuln.Severity
 			}
 
-			band, score, mult := MapSeverityAndScore(rawSev, cvssScore, cfg)
+			band, score, mult, err := MapSeverityAndScore(rawSev, cvssScore, cfg)
+			if err != nil {
+				return nil, fmt.Errorf("failed to map dependency check XML severity: %w", err)
+			}
 
 			switch band {
 			case models.SeverityCritical:
@@ -330,15 +375,22 @@ func ParseDependencyCheckXMLBytes(data []byte, cfg *models.Config) (*models.Tool
 				report.Counts.Low++
 			}
 
+			pkgName, pkgVer := ParsePackageAndVersion(dep.FileName, dep.PackagePath)
 			report.Findings = append(report.Findings, models.Finding{
-				ID:                 vuln.Name,
-				Title:              vuln.Name,
-				Description:        vuln.Description,
-				Severity:           band,
-				NumericSeverity:    score,
-				SeverityMultiplier: mult,
-				Component:          component,
-				Source:             "Dependency",
+				ID:                   vuln.Name,
+				Title:                vuln.Name,
+				Description:          vuln.Description,
+				Severity:             band,
+				NumericSeverity:      score,
+				SeverityMultiplier:   mult,
+				Component:            component,
+				Source:               "Dependency",
+				Scanner:              "OWASP Dependency Check",
+				Package:              pkgName,
+				Version:              pkgVer,
+				ComponentPath:        component,
+				Fingerprint:          vuln.Name,
+				ContributingScanners: []string{"OWASP Dependency Check"},
 			})
 		}
 	}
@@ -383,12 +435,13 @@ type trivyCvssData struct {
 	V2Score float64 `json:"V2Score"`
 }
 type trivyVulnerability struct {
-	VulnerabilityID string                   `json:"VulnerabilityID"`
-	PkgName         string                   `json:"PkgName"`
-	Severity        string                   `json:"Severity"`
-	Title           string                   `json:"Title"`
-	Description     string                   `json:"Description"`
-	CVSS            map[string]trivyCvssData `json:"CVSS"`
+	VulnerabilityID  string                   `json:"VulnerabilityID"`
+	PkgName          string                   `json:"PkgName"`
+	InstalledVersion string                   `json:"InstalledVersion"`
+	Severity         string                   `json:"Severity"`
+	Title            string                   `json:"Title"`
+	Description      string                   `json:"Description"`
+	CVSS             map[string]trivyCvssData `json:"CVSS"`
 }
 
 type trivyResult struct {
@@ -450,7 +503,10 @@ func ParseTrivyBytes(data []byte, cfg *models.Config) (*models.ToolReport, error
 		for _, vuln := range result.Vulnerabilities {
 			totalVulns++
 			cvssScore := extractTrivyCVSS(vuln.CVSS)
-			band, score, mult := MapSeverityAndScore(vuln.Severity, cvssScore, cfg)
+			band, score, mult, err := MapSeverityAndScore(vuln.Severity, cvssScore, cfg)
+			if err != nil {
+				return nil, fmt.Errorf("failed to map trivy severity: %w", err)
+			}
 
 			switch band {
 			case models.SeverityCritical:
@@ -469,14 +525,21 @@ func ParseTrivyBytes(data []byte, cfg *models.Config) (*models.ToolReport, error
 			}
 
 			report.Findings = append(report.Findings, models.Finding{
-				ID:                 vuln.VulnerabilityID,
-				Title:              title,
-				Description:        vuln.Description,
-				Severity:           band,
-				NumericSeverity:    score,
-				SeverityMultiplier: mult,
-				Component:          result.Target,
-				Source:             vuln.PkgName,
+				ID:                   vuln.VulnerabilityID,
+				Title:                title,
+				Description:          vuln.Description,
+				Severity:             band,
+				NumericSeverity:      score,
+				SeverityMultiplier:   mult,
+				Component:            result.Target,
+				Source:               vuln.PkgName,
+				Scanner:              "Trivy",
+				Package:              vuln.PkgName,
+				Version:              vuln.InstalledVersion,
+				ArtifactIdentity:     result.Target,
+				ComponentPath:        result.Target,
+				Fingerprint:          vuln.VulnerabilityID,
+				ContributingScanners: []string{"Trivy"},
 			})
 		}
 	}
@@ -502,4 +565,31 @@ func ParseTrivy(path string, cfg *models.Config) (*models.ToolReport, error) {
 	}
 
 	return ParseTrivyBytes(data, cfg)
+}
+
+// ParsePackageAndVersion extracts package name and version from package url or file name.
+func ParsePackageAndVersion(fileName, packagePath string) (string, string) {
+	if strings.Contains(packagePath, "pkg:") {
+		parts := strings.Split(packagePath, "@")
+		if len(parts) >= 2 {
+			version := parts[len(parts)-1]
+			pkgPart := strings.Join(parts[:len(parts)-1], "@")
+			if idx := strings.Index(pkgPart, "/"); idx != -1 {
+				pkg := pkgPart[idx+1:]
+				return pkg, version
+			}
+		}
+	}
+
+	parts := strings.Split(fileName, "-")
+	if len(parts) >= 2 {
+		last := parts[len(parts)-1]
+		if idx := strings.Index(last, "."); idx != -1 {
+			last = last[:idx]
+		}
+		if len(last) > 0 && last[0] >= '0' && last[0] <= '9' {
+			return strings.Join(parts[:len(parts)-1], "-"), last
+		}
+	}
+	return fileName, ""
 }

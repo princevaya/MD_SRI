@@ -1,0 +1,7 @@
+repository,topology,parse_mean_ms,parse_p95_ms,dedup_mean_ms,dedup_p95_ms,calc_mean_ms,calc_p95_ms,policy_mean_ms,policy_p95_ms,total_mean_ms,total_median_ms,total_stddev_ms,total_p95_ms,total_p99_ms
+spring-petclinic,CLI (Direct In-Memory),0.1389,0.5081,0.0497,0.4956,0.0000,0.0000,0.0000,0.0000,0.1886,0.0000,0.2386,0.5081,0.5569
+juice-shop,CLI (Direct In-Memory),0.1002,0.4999,0.0250,0.0000,0.0249,0.0000,0.0000,0.0000,0.1500,0.0000,0.2214,0.4999,0.5032
+flask-realworld,CLI (Direct In-Memory),0.5636,0.5094,0.4878,0.0000,0.0250,0.0000,0.0000,0.0000,1.0765,0.0000,2.7853,9.0468,9.7564
+django-realworld,CLI (Direct In-Memory),0.0514,0.5000,0.0000,0.0000,0.0249,0.0000,0.0000,0.0000,0.0764,0.0000,0.1781,0.5000,0.5019
+golang-gin-realworld,CLI (Direct In-Memory),0.1255,0.5046,0.0248,0.0000,0.0000,0.0000,0.0000,0.0000,0.1503,0.0000,0.2296,0.5046,0.5100
+podinfo,CLI (Direct In-Memory),0.0003,0.0000,0.0247,0.0000,0.0248,0.0000,0.0000,0.0000,0.0498,0.0000,0.1486,0.4948,0.4966

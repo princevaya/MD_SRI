@@ -1,0 +1,53 @@
+{
+  "Results": [
+    {
+      "Target": "container-image-0",
+      "Vulnerabilities": [
+        {
+          "VulnerabilityID": "CVE-2026-build_42_25-trivy-med-0",
+          "PkgName": "pkg-20",
+          "InstalledVersion": "1.0.0",
+          "Severity": "MEDIUM",
+          "Title": "Med container issue",
+          "Description": "Med [EXPLOITABLE: false]",
+          "CVSS": {
+            "nvd": {
+              "V3Score": 5.5
+            }
+          }
+        },
+        {
+          "VulnerabilityID": "CVE-2026-build_42_25-trivy-low-1",
+          "PkgName": "pkg-31",
+          "InstalledVersion": "1.0.0",
+          "Severity": "LOW",
+          "Title": "Low container issue",
+          "Description": "Low [EXPLOITABLE: false]",
+          "CVSS": {
+            "nvd": {
+              "V3Score": 2
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Target": "container-image-1",
+      "Vulnerabilities": [
+        {
+          "VulnerabilityID": "CVE-2026-build_42_25-trivy-low-0",
+          "PkgName": "pkg-30",
+          "InstalledVersion": "1.0.0",
+          "Severity": "LOW",
+          "Title": "Low container issue",
+          "Description": "Low [EXPLOITABLE: false]",
+          "CVSS": {
+            "nvd": {
+              "V3Score": 2
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

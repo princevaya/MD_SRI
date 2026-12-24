@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use MD-SRI in your research or software, please cite it using the metadata below."
+title: "MD-SRI: Multi-Dimensional Security Risk Index"
+type: software
+authors:
+  - alias: "princevaya"
+repository-code: "https://github.com/princevaya/MD_SRI"
+url: "https://github.com/princevaya/MD_SRI"
+license: Apache-2.0
+keywords:
+  - devsecops
+  - security-scanning
+  - risk-assessment
+  - sast
+  - sca
+  - container-security
+  - golang
+version: "0.9.0-dev"
+date-released: "2026-12-24"

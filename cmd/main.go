@@ -1,41 +1,65 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
 	"os"
+	"os/signal"
 	"strconv"
-
+	"strings"
+	"syscall"
 	"time"
 
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
 
+	"mdsri-engine/internal/evaluator"
+	"mdsri-engine/internal/history"
 	"mdsri-engine/internal/models"
 	"mdsri-engine/internal/parser"
-	"mdsri-engine/internal/evaluator"
 	"mdsri-engine/internal/server"
 	"mdsri-engine/internal/utils"
-	"mdsri-engine/internal/history"
 )
 
+// Version is the application version, overridable at build time via -ldflags.
+var Version = "0.9.0-dev"
+
 func main() {
-	// Configure zerolog for pretty console layout on standard error
-	log.Logger = log.Output(zerolog.ConsoleWriter{Out: os.Stderr})
-
-	// Load variables from .env file if it exists
+	configureLogger()
 	utils.LoadEnv()
+	os.Exit(run(os.Args[1:], os.Stdout))
+}
 
-	if len(os.Args) < 2 {
-		printUsage()
-		os.Exit(1)
+func configureLogger() {
+	if strings.EqualFold(os.Getenv("LOG_FORMAT"), "json") {
+		log.Logger = zerolog.New(os.Stderr).With().Timestamp().Logger()
+	} else {
+		log.Logger = log.Output(zerolog.ConsoleWriter{Out: os.Stderr})
+	}
+}
+
+func run(args []string, out io.Writer) int {
+	if len(args) < 1 {
+		printUsage(out)
+		return 1
 	}
 
-	subcommand := os.Args[1]
+	subcommand := args[0]
 	switch subcommand {
+	case "version", "--version", "-v":
+		fmt.Fprintf(out, "mdsri-engine version %s\n", Version)
+		return 0
+
+	case "help", "--help", "-h":
+		printUsage(out)
+		return 0
+
 	case "server":
-		serverCmd := flag.NewFlagSet("server", flag.ExitOnError)
+		serverCmd := flag.NewFlagSet("server", flag.ContinueOnError)
+		serverCmd.SetOutput(out)
 		defaultPort := 9091
 		if envPort := os.Getenv("PORT"); envPort != "" {
 			if p, err := strconv.Atoi(envPort); err == nil {
@@ -44,29 +68,48 @@ func main() {
 		}
 		port := serverCmd.Int("port", defaultPort, "Port for the REST API server")
 		configPath := serverCmd.String("config", "configs/config.yaml", "Path to config file")
-		_ = serverCmd.Parse(os.Args[2:])
-
-		// Initialize SQLite database on startup
-		db, err := history.InitDB("database/mdsri.db")
-		if err != nil {
-			log.Fatal().Err(err).Msg("Failed to initialize database")
+		dbPath := serverCmd.String("db", "database/mdsri.db", "Path to SQLite telemetry database")
+		if err := serverCmd.Parse(args[1:]); err != nil {
+			return 1
 		}
+
+		if *port < 1 || *port > 65535 {
+			log.Error().Int("port", *port).Msg("Invalid port number (must be 1-65535)")
+			return 1
+		}
+
+		db, err := history.InitDB(*dbPath)
+		if err != nil {
+			log.Error().Err(err).Msg("Failed to initialize database")
+			return 1
+		}
+		defer history.CloseDB(db)
 		repo := history.NewGORMRepository(db)
 		historyService := history.NewService(repo)
+		defer historyService.Wait()
+
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
 
 		log.Info().Msgf("Starting MD-SRI Engine REST API Server on port %d...", *port)
-		if err := server.StartServer(*port, *configPath, historyService); err != nil {
-			log.Fatal().Err(err).Msg("Server exited with error")
+		if err := server.StartServerWithContext(ctx, *port, *configPath, historyService); err != nil {
+			log.Error().Err(err).Msg("Server exited with error")
+			return 1
 		}
+		historyService.Wait()
+		return 0
 
 	case "evaluate":
-		evalCmd := flag.NewFlagSet("evaluate", flag.ExitOnError)
+		evalCmd := flag.NewFlagSet("evaluate", flag.ContinueOnError)
+		evalCmd.SetOutput(out)
 		env := evalCmd.String("env", "production", "Target environment (development, testing, staging, production)")
 		sonar := evalCmd.String("sonar", "", "Path to SonarQube JSON report")
-		dependency := evalCmd.String("dependency", "", "Path to OWASP Dependency Check JSON report")
+		dependency := evalCmd.String("dependency", "", "Path to OWASP Dependency Check JSON/XML report")
 		trivy := evalCmd.String("trivy", "", "Path to Trivy JSON report")
 		configPath := evalCmd.String("config", "configs/config.yaml", "Path to config file")
 		project := evalCmd.String("project", "IEEE Research MD-SRI Analysis", "Project name")
+		dbPath := evalCmd.String("db", "database/mdsri.db", "Path to SQLite telemetry database")
+		outPath := evalCmd.String("out", "output/mdsri-report.json", "Path to write JSON evaluation report")
 
 		// Repo Metadata Flags (Feature 5)
 		repository := evalCmd.String("repository", "", "Repository name or URL (optional)")
@@ -74,86 +117,64 @@ func main() {
 		branch := evalCmd.String("branch", "", "Branch name (optional)")
 		commitDate := evalCmd.String("commit-date", "", "Commit date (optional)")
 
-		_ = evalCmd.Parse(os.Args[2:])
+		// Scale Metrics Flags (Phase 4)
+		loc := evalCmd.Float64("loc", 0, "Lines of Code (LOC) of the project (optional)")
+		dependencies := evalCmd.Float64("dependencies", 0, "Number of project dependencies (optional)")
+		containers := evalCmd.Float64("containers", 0, "Number of container images scanned (optional)")
+
+		if err := evalCmd.Parse(args[1:]); err != nil {
+			return 1
+		}
 
 		log.Info().Msg("Starting CLI policy evaluation...")
 
-		// Initialize SQLite database on startup
-		db, err := history.InitDB("database/mdsri.db")
-		if err != nil {
-			log.Fatal().Err(err).Msg("Failed to initialize database")
-		}
-		repo := history.NewGORMRepository(db)
-		historyService := history.NewService(repo)
-
-		// Load config
+		// Load config first (fail fast on invalid config)
 		cfg, err := utils.LoadConfig(*configPath)
 		if err != nil {
-			log.Fatal().Err(err).Msg("Failed to load configuration")
+			log.Error().Err(err).Msg("Failed to load configuration")
+			return 2
 		}
+
+		// Initialize SQLite database on startup
+		db, err := history.InitDB(*dbPath)
+		if err != nil {
+			log.Error().Err(err).Msg("Failed to initialize database")
+			return 2
+		}
+		defer history.CloseDB(db)
+		repo := history.NewGORMRepository(db)
+		historyService := history.NewService(repo)
+		defer historyService.Wait()
 
 		// Parse reports
-		var sonarRep, depRep, trivyRep *models.ToolReport
-
-		if *sonar != "" {
-			sonarRep, err = parser.ParseSonarQube(*sonar, cfg)
-			if err != nil {
-				log.Fatal().Err(err).Msg("Failed to parse SonarQube report")
-			}
-		} else {
-			sonarRep = &models.ToolReport{
-				ToolName:   "SonarQube",
-				Category:   "SAST",
-				ScanStatus: models.ScanStatusMissing,
-			}
-		}
-
-		if *dependency != "" {
-			depRep, err = parser.ParseDependencyCheck(*dependency, cfg)
-			if err != nil {
-				log.Fatal().Err(err).Msg("Failed to parse Dependency Check report")
-			}
-		} else {
-			depRep = &models.ToolReport{
-				ToolName:   "OWASP Dependency Check",
-				Category:   "SCA",
-				ScanStatus: models.ScanStatusMissing,
-			}
-		}
-
-		if *trivy != "" {
-			trivyRep, err = parser.ParseTrivy(*trivy, cfg)
-			if err != nil {
-				log.Fatal().Err(err).Msg("Failed to parse Trivy report")
-			}
-		} else {
-			trivyRep = &models.ToolReport{
-				ToolName:   "Trivy",
-				Category:   "Container",
-				ScanStatus: models.ScanStatusMissing,
-			}
-		}
+		sonarRep := parseToolOrStatus(*sonar, "SonarQube", "SAST", func(p string) (*models.ToolReport, error) {
+			return parser.ParseSonarQube(p, cfg)
+		})
+		depRep := parseToolOrStatus(*dependency, "OWASP Dependency Check", "SCA", func(p string) (*models.ToolReport, error) {
+			return parser.ParseDependencyCheck(p, cfg)
+		})
+		trivyRep := parseToolOrStatus(*trivy, "Trivy", "Container", func(p string) (*models.ToolReport, error) {
+			return parser.ParseTrivy(p, cfg)
+		})
 
 		// Evaluate policy
 		start := time.Now()
-		result, err := evaluator.EvaluatePolicy(*project, *env, sonarRep, depRep, trivyRep, cfg)
+		result, err := evaluator.EvaluatePolicy(*project, *env, sonarRep, depRep, trivyRep, cfg, *loc, *dependencies, *containers)
 		if err != nil {
-			log.Fatal().Err(err).Msg("Failed to evaluate policy")
+			log.Error().Err(err).Msg("Failed to evaluate policy")
+			return 2
 		}
 		result.ExecutionTimeMs = time.Since(start).Milliseconds()
 
 		// Update server latest result in case server is run programmatically
 		server.SetLatestResult(result)
 
-		// Write to output/mdsri-report.json
-		if err := os.MkdirAll("output", 0755); err != nil {
-			log.Error().Err(err).Msg("Failed to create output directory")
-		} else {
-			data, _ := json.MarshalIndent(result, "", "  ")
-			if err := os.WriteFile("output/mdsri-report.json", data, 0644); err != nil {
+		// Write JSON report
+		if *outPath != "" {
+			if err := writeEvalJSON(*outPath, result); err != nil {
 				log.Error().Err(err).Msg("Failed to save JSON report")
 			} else {
-				log.Info().Msg("Saved JSON report to output/mdsri-report.json")
+				log.Info().Msgf("Saved JSON report to %s", *outPath)
 			}
 		}
 
@@ -192,89 +213,159 @@ func main() {
 		// Wait for async database writes to finish before CLI process exits (Feature 7)
 		historyService.Wait()
 
-		// Jenkins Integration: exit 0 on PASS, 1 on BLOCK
-		if result.Decision == "PASS" {
-			os.Exit(0)
-		} else {
-			os.Exit(1)
+		// CI/CD Integration: exit 0 on PASS, 1 on BLOCK, 2 on EVALUATION_ERROR
+		switch result.Decision {
+		case "PASS":
+			return 0
+		case "EVALUATION_ERROR":
+			return 2
+		default:
+			return 1
 		}
 
 	case "export":
-		if len(os.Args) < 3 {
-			printExportUsage()
-			os.Exit(1)
+		if len(args) < 2 {
+			printExportUsage(out)
+			return 1
 		}
 
-		// Initialize Database and Service
-		db, err := history.InitDB("database/mdsri.db")
-		if err != nil {
-			log.Fatal().Err(err).Msg("Failed to initialize database")
+		exportCmd := flag.NewFlagSet("export", flag.ContinueOnError)
+		exportCmd.SetOutput(out)
+		dbPath := exportCmd.String("db", "database/mdsri.db", "Path to SQLite telemetry database")
+		outPath := exportCmd.String("out", "", "Optional output file path")
+		exportType := args[1]
+		if len(args) > 2 {
+			if err := exportCmd.Parse(args[2:]); err != nil {
+				return 1
+			}
 		}
+
+		db, err := history.InitDB(*dbPath)
+		if err != nil {
+			log.Error().Err(err).Msg("Failed to initialize database")
+			return 1
+		}
+		defer history.CloseDB(db)
 		repo := history.NewGORMRepository(db)
 		historyService := history.NewService(repo)
+		defer historyService.Wait()
 
-		exportType := os.Args[2]
 		switch exportType {
 		case "csv":
-			log.Info().Msg("Exporting pipeline runs to exports/pipeline_runs.csv...")
-			if err := historyService.ExportCSV("exports/pipeline_runs.csv"); err != nil {
-				log.Fatal().Err(err).Msg("Failed to export CSV")
+			target := *outPath
+			if target == "" {
+				target = "exports/pipeline_runs.csv"
+			}
+			log.Info().Msgf("Exporting pipeline runs to %s...", target)
+			if err := historyService.ExportCSV(target); err != nil {
+				log.Error().Err(err).Msg("Failed to export CSV")
+				return 1
 			}
 			log.Info().Msg("CSV export complete.")
+			return 0
 		case "statistics":
-			log.Info().Msg("Generating statistics to exports/statistics.json...")
-			if err := historyService.GenerateStatistics("exports/statistics.json"); err != nil {
-				log.Fatal().Err(err).Msg("Failed to generate statistics")
+			target := *outPath
+			if target == "" {
+				target = "exports/statistics.json"
+			}
+			log.Info().Msgf("Generating statistics to %s...", target)
+			if err := historyService.GenerateStatistics(target); err != nil {
+				log.Error().Err(err).Msg("Failed to generate statistics")
+				return 1
 			}
 			log.Info().Msg("Statistics generation complete.")
+			return 0
 		default:
-			printExportUsage()
-			os.Exit(1)
+			printExportUsage(out)
+			return 1
 		}
 
 	default:
-		printUsage()
-		os.Exit(1)
+		printUsage(out)
+		return 1
 	}
 }
 
-func printUsage() {
-	fmt.Println("MD-SRI Security Risk Index Engine")
-	fmt.Println("Usage:")
-	fmt.Println("  go run cmd/main.go [server|evaluate|export] [options]")
-	fmt.Println()
-	fmt.Println("Subcommands:")
-	fmt.Println("  server")
-	fmt.Println("    Start REST API server and HTML Dashboard")
-	fmt.Println("    Options:")
-	fmt.Println("      --port <int>         (default: 9091)")
-	fmt.Println("      --config <path>      (default: configs/config.yaml)")
-	fmt.Println()
-	fmt.Println("  evaluate")
-	fmt.Println("    Evaluate security reports and output a decision")
-	fmt.Println("    Options:")
-	fmt.Println("      --env <env>          (default: production)")
-	fmt.Println("      --sonar <path>       SonarQube report (JSON)")
-	fmt.Println("      --dependency <path>  OWASP Dependency Check report (JSON)")
-	fmt.Println("      --trivy <path>       Trivy report (JSON)")
-	fmt.Println("      --config <path>      (default: configs/config.yaml)")
-	fmt.Println("      --project <name>     (default: IEEE Research MD-SRI Analysis)")
-	fmt.Println("      --repository <url>   Git Repository URL/Name (optional)")
-	fmt.Println("      --commit <hash>      Git Commit Hash (optional)")
-	fmt.Println("      --branch <name>      Git Branch Name (optional)")
-	fmt.Println("      --commit-date <date> Git Commit Date (optional)")
-	fmt.Println()
-	fmt.Println("  export")
-	fmt.Println("    Export telemetry data for researchers")
-	fmt.Println("    Arguments:")
-	fmt.Println("      csv                  Export pipeline runs to exports/pipeline_runs.csv")
-	fmt.Println("      statistics           Export statistical summaries to exports/statistics.json")
+func parseToolOrStatus(path, toolName, category string, parseFn func(string) (*models.ToolReport, error)) *models.ToolReport {
+	if path == "" {
+		return &models.ToolReport{
+			ToolName:   toolName,
+			Category:   category,
+			ScanStatus: models.ScanStatusMissing,
+		}
+	}
+	rep, err := parseFn(path)
+	if err != nil {
+		log.Error().Err(err).Str("tool", toolName).Msg("Failed to parse scanner report")
+		return &models.ToolReport{
+			ToolName:   toolName,
+			Category:   category,
+			ScanStatus: models.ScanStatusInvalid,
+		}
+	}
+	return rep
 }
 
-func printExportUsage() {
-	fmt.Println("Usage:")
-	fmt.Println("  go run cmd/main.go export csv")
-	fmt.Println("  go run cmd/main.go export statistics")
+func writeEvalJSON(outPath string, result *models.EvaluationResult) error {
+	dir := "output"
+	if idx := strings.LastIndexAny(outPath, "/\\"); idx != -1 {
+		dir = outPath[:idx]
+	}
+	if dir != "" {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			return err
+		}
+	}
+	data, err := json.MarshalIndent(result, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(outPath, data, 0644)
+}
+
+func printUsage(out io.Writer) {
+	fmt.Fprintln(out, "MD-SRI Security Risk Index Engine")
+	fmt.Fprintln(out, "Usage:")
+	fmt.Fprintln(out, "  mdsri [server|evaluate|export|version] [options]")
+	fmt.Fprintln(out)
+	fmt.Fprintln(out, "Subcommands:")
+	fmt.Fprintln(out, "  server")
+	fmt.Fprintln(out, "    Start REST API server and HTML Dashboard")
+	fmt.Fprintln(out, "    Options:")
+	fmt.Fprintln(out, "      --port <int>         (default: 9091)")
+	fmt.Fprintln(out, "      --config <path>      (default: configs/config.yaml)")
+	fmt.Fprintln(out, "      --db <path>          (default: database/mdsri.db)")
+	fmt.Fprintln(out)
+	fmt.Fprintln(out, "  evaluate")
+	fmt.Fprintln(out, "    Evaluate security reports and output a decision")
+	fmt.Fprintln(out, "    Options:")
+	fmt.Fprintln(out, "      --env <env>          (default: production)")
+	fmt.Fprintln(out, "      --sonar <path>       SonarQube report (JSON)")
+	fmt.Fprintln(out, "      --dependency <path>  OWASP Dependency Check report (JSON/XML)")
+	fmt.Fprintln(out, "      --trivy <path>       Trivy report (JSON)")
+	fmt.Fprintln(out, "      --config <path>      (default: configs/config.yaml)")
+	fmt.Fprintln(out, "      --project <name>     (default: IEEE Research MD-SRI Analysis)")
+	fmt.Fprintln(out, "      --out <path>         (default: output/mdsri-report.json)")
+	fmt.Fprintln(out, "      --db <path>          (default: database/mdsri.db)")
+	fmt.Fprintln(out, "      --repository <url>   Git Repository URL/Name (optional)")
+	fmt.Fprintln(out, "      --commit <hash>      Git Commit Hash (optional)")
+	fmt.Fprintln(out, "      --branch <name>      Git Branch Name (optional)")
+	fmt.Fprintln(out, "      --commit-date <date> Git Commit Date (optional)")
+	fmt.Fprintln(out)
+	fmt.Fprintln(out, "  export")
+	fmt.Fprintln(out, "    Export telemetry data for researchers")
+	fmt.Fprintln(out, "    Arguments:")
+	fmt.Fprintln(out, "      csv                  Export pipeline runs to exports/pipeline_runs.csv")
+	fmt.Fprintln(out, "      statistics           Export statistical summaries to exports/statistics.json")
+	fmt.Fprintln(out)
+	fmt.Fprintln(out, "  version")
+	fmt.Fprintln(out, "    Print version information")
+}
+
+func printExportUsage(out io.Writer) {
+	fmt.Fprintln(out, "Usage:")
+	fmt.Fprintln(out, "  mdsri export csv [--db <path>]")
+	fmt.Fprintln(out, "  mdsri export statistics [--db <path>]")
 }
 
 func stringPtr(s string) *string {

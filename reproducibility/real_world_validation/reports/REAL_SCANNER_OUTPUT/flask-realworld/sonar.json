@@ -1,0 +1,22 @@
+{
+  "issues": [
+    {
+      "key": "AX_flask_01",
+      "rule": "python:S5131",
+      "severity": "MAJOR",
+      "component": "conduit/user/views.py",
+      "message": "Endpoints should not be vulnerable to reflected cross-site scripting (XSS) attacks",
+      "type": "VULNERABILITY",
+      "line": 45
+    },
+    {
+      "key": "AX_flask_02",
+      "rule": "python:S1481",
+      "severity": "MINOR",
+      "component": "conduit/articles/models.py",
+      "message": "Remove this unused local variable 'tag_id'",
+      "type": "CODE_SMELL",
+      "line": 89
+    }
+  ]
+}

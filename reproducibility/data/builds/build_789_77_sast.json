@@ -1,0 +1,22 @@
+{
+  "issues": [
+    {
+      "key": "sonar-build_789_77-high-0",
+      "rule": "squid:S3002",
+      "severity": "CRITICAL",
+      "component": "src/main/App.go",
+      "message": "High SAST issue [EXPLOITABLE: false]",
+      "type": "VULNERABILITY",
+      "line": 100
+    },
+    {
+      "key": "sonar-build_789_77-high-1",
+      "rule": "squid:S3002",
+      "severity": "CRITICAL",
+      "component": "src/main/App.go",
+      "message": "High SAST issue [EXPLOITABLE: false]",
+      "type": "VULNERABILITY",
+      "line": 101
+    }
+  ]
+}

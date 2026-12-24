@@ -8,6 +8,9 @@ import (
 // CalculateToolScore computes the score for a single tool report based on configured severity weights
 // and the per-finding numerical severity.
 func CalculateToolScore(report *models.ToolReport, weights models.SeverityWeights) float64 {
+	if report == nil {
+		return 0.0
+	}
 	score := 0.0
 	for _, finding := range report.Findings {
 		var mult float64
@@ -30,6 +33,18 @@ func CalculateToolScore(report *models.ToolReport, weights models.SeverityWeight
 
 // CalculateMDSRI computes the overall index and fills in detailed calculation logs.
 func CalculateMDSRI(sonar, dependency, trivy *models.ToolReport, config *models.Config) (float64, models.CalculationDetails) {
+	if config == nil {
+		return 0.0, models.CalculationDetails{}
+	}
+	if sonar == nil {
+		sonar = &models.ToolReport{ToolName: "SonarQube", Category: "SAST"}
+	}
+	if dependency == nil {
+		dependency = &models.ToolReport{ToolName: "OWASP Dependency Check", Category: "SCA"}
+	}
+	if trivy == nil {
+		trivy = &models.ToolReport{ToolName: "Trivy", Category: "Container"}
+	}
 	// 1. Compute individual tool scores using per-finding scoring
 	sonar.Score = CalculateToolScore(sonar, config.SeverityWeights)
 	dependency.Score = CalculateToolScore(dependency, config.SeverityWeights)

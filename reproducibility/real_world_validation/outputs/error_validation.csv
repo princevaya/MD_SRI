@@ -1,0 +1,11 @@
+repository,scenario_id,description,expected_status,actual_status,decision,passed
+spring-petclinic,ERR-01,Missing SAST report,EVALUATION_ERROR,EVALUATION_ERROR,EVALUATION_ERROR,true
+spring-petclinic,ERR-02,Missing SCA report,EVALUATION_ERROR,EVALUATION_ERROR,EVALUATION_ERROR,true
+spring-petclinic,ERR-03,Missing Container report,EVALUATION_ERROR,EVALUATION_ERROR,EVALUATION_ERROR,true
+spring-petclinic,ERR-04,Corrupted SonarQube JSON,EVALUATION_ERROR,EVALUATION_ERROR,EVALUATION_ERROR,true
+spring-petclinic,ERR-05,Corrupted Dependency-Check XML,EVALUATION_ERROR,EVALUATION_ERROR,EVALUATION_ERROR,true
+spring-petclinic,ERR-06,Unknown severity string in parser mapping,EVALUATION_ERROR,EVALUATION_ERROR,EVALUATION_ERROR,true
+spring-petclinic,ERR-07,Numeric CVSS score > 10.0 out-of-bounds,EVALUATION_ERROR,EVALUATION_ERROR,EVALUATION_ERROR,true
+spring-petclinic,ERR-08,Mutable container image tag (:latest without @sha256),EVALUATION_ERROR,EVALUATION_ERROR,EVALUATION_ERROR,true
+spring-petclinic,ERR-09,Valid clean scans (all empty valid reports),PASS,PASS,PASS,true
+spring-petclinic,ERR-10,Duplicate scanner entries handled without score inflation,VALID_EVALUATION,PASS,PASS,true

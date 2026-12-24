@@ -1,0 +1,58 @@
+{
+  "dependencies": [
+    {
+      "fileName": "lib-4.jar",
+      "packages": [
+        {
+          "id": "pkg:maven/lib-4@1.0.0"
+        }
+      ],
+      "vulnerabilities": [
+        {
+          "name": "CVE-2026-build_2026_23-dep-med-0",
+          "severity": "MEDIUM",
+          "description": "Medium library issue [EXPLOITABLE: false]",
+          "cvssv3": {
+            "baseScore": 5.5
+          }
+        }
+      ]
+    },
+    {
+      "fileName": "lib-0.jar",
+      "packages": [
+        {
+          "id": "pkg:maven/lib-0@1.0.0"
+        }
+      ],
+      "vulnerabilities": [
+        {
+          "name": "CVE-2026-build_2026_23-dep-low-0",
+          "severity": "LOW",
+          "description": "Low library issue [EXPLOITABLE: false]",
+          "cvssv3": {
+            "baseScore": 2
+          }
+        }
+      ]
+    },
+    {
+      "fileName": "lib-1.jar",
+      "packages": [
+        {
+          "id": "pkg:maven/lib-1@1.0.0"
+        }
+      ],
+      "vulnerabilities": [
+        {
+          "name": "CVE-2026-build_2026_23-dep-low-1",
+          "severity": "LOW",
+          "description": "Low library issue [EXPLOITABLE: false]",
+          "cvssv3": {
+            "baseScore": 2
+          }
+        }
+      ]
+    }
+  ]
+}

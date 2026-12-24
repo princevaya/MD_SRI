@@ -1,0 +1,45 @@
+# Frozen Benchmark Policy Configuration for MD-SRI
+severity_weights:
+  critical: 4.0
+  high: 2.0
+  medium: 1.0
+  low: 0.25
+
+category_weights:
+  sast: 0.30
+  sca: 0.30
+  container: 0.40
+
+environments:
+  development:
+    threshold: 20.0
+  testing:
+    threshold: 15.0
+  staging:
+    threshold: 12.0
+  production:
+    threshold: 8.0
+
+veto_policies:
+  veto_on_critical: true
+  veto_on_high: false
+
+severity_boundaries:
+  critical: 9.0
+  high: 7.0
+  medium: 4.0
+  low: 0.1
+
+default_numeric_severities:
+  critical: 9.5
+  high: 8.0
+  medium: 5.5
+  low: 2.0
+
+required_scan_dimensions:
+  - sast
+  - sca
+  - container
+
+enforce_immutable_digests: true
+policy_version: "1.0.0-benchmark"

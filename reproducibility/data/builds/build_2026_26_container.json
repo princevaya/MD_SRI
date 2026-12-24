@@ -1,0 +1,22 @@
+{
+  "Results": [
+    {
+      "Target": "container-image-0",
+      "Vulnerabilities": [
+        {
+          "VulnerabilityID": "CVE-2026-build_2026_26-trivy-med-0",
+          "PkgName": "pkg-20",
+          "InstalledVersion": "1.0.0",
+          "Severity": "MEDIUM",
+          "Title": "Med container issue",
+          "Description": "Med [EXPLOITABLE: false]",
+          "CVSS": {
+            "nvd": {
+              "V3Score": 5.5
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

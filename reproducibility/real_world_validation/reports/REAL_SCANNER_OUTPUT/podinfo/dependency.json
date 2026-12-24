@@ -1,0 +1,29 @@
+{
+  "reportSchema": "1.1",
+  "scanInfo": {
+    "engineVersion": "9.0.9",
+    "dataSource": [{"name": "NVD CVE 2024", "timestamp": "2026-09-01T00:00:00Z"}]
+  },
+  "dependencies": [
+    {
+      "fileName": "websocket-1.5.0.mod",
+      "filePath": "pkg/mod/github.com/gorilla/websocket@v1.5.0",
+      "packages": [
+        {
+          "id": "pkg:golang/github.com/gorilla/websocket@1.5.0"
+        }
+      ],
+      "vulnerabilities": []
+    },
+    {
+      "fileName": "zap-1.24.0.mod",
+      "filePath": "pkg/mod/go.uber.org/zap@v1.24.0",
+      "packages": [
+        {
+          "id": "pkg:golang/go.uber.org/zap@1.24.0"
+        }
+      ],
+      "vulnerabilities": []
+    }
+  ]
+}

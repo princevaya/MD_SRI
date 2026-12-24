@@ -3,7 +3,9 @@ package utils
 import (
 	"fmt"
 	"io"
+	"math"
 	"os"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 	"mdsri-engine/internal/models"
@@ -27,15 +29,26 @@ func LoadConfig(path string) (*models.Config, error) {
 		return nil, fmt.Errorf("failed to parse yaml config: %w", err)
 	}
 
-	if err := validateConfig(&config); err != nil {
+	if err := ValidateConfig(&config); err != nil {
 		return nil, fmt.Errorf("invalid configuration: %w", err)
 	}
 
 	return &config, nil
 }
 
-// validateConfig validates that configuration parameters are mathematically logical.
-func validateConfig(config *models.Config) error {
+// ValidateConfig validates that configuration parameters are mathematically logical.
+func ValidateConfig(config *models.Config) error {
+	if config == nil {
+		return fmt.Errorf("configuration cannot be nil")
+	}
+	if len(config.Environments) == 0 {
+		return fmt.Errorf("at least one environment policy must be defined")
+	}
+	for envName, pol := range config.Environments {
+		if pol.Threshold < 0 || math.IsNaN(pol.Threshold) || math.IsInf(pol.Threshold, 0) {
+			return fmt.Errorf("environment '%s' threshold must be a finite non-negative number (got %v)", envName, pol.Threshold)
+		}
+	}
 	// Category weights must sum to 1.0 (with a tiny float epsilon margin)
 	totalCategoryWeight := config.CategoryWeights.SAST + config.CategoryWeights.SCA + config.CategoryWeights.Container
 	if totalCategoryWeight < 0.99 || totalCategoryWeight > 1.01 {
@@ -75,6 +88,40 @@ func validateConfig(config *models.Config) error {
 	for _, dim := range config.RequiredScanDimensions {
 		if dim != "sast" && dim != "sca" && dim != "container" {
 			return fmt.Errorf("invalid required scan dimension: %s (must be sast, sca, or container)", dim)
+		}
+	}
+
+	// Policy validation for accidentally empty required dimensions list
+	if len(config.RequiredScanDimensions) == 0 && !config.AllowEmptyRequiredDimensions {
+		return fmt.Errorf("required_scan_dimensions is empty, but allow_empty_required_dimensions is not explicitly set to true")
+	}
+
+	// Standard environment priority order dictionary for hierarchy validation
+	var envPriority = map[string]int{
+		"development": 1,
+		"dev":         1,
+		"testing":     2,
+		"test":        2,
+		"staging":     3,
+		"stage":       3,
+		"production":  4,
+		"prod":        4,
+	}
+
+	// Validate policy ordering for standard environment sequences: dev >= testing >= staging >= production
+	for name1, policy1 := range config.Environments {
+		p1, ok1 := envPriority[strings.ToLower(name1)]
+		if !ok1 {
+			continue
+		}
+		for name2, policy2 := range config.Environments {
+			p2, ok2 := envPriority[strings.ToLower(name2)]
+			if !ok2 {
+				continue
+			}
+			if p1 < p2 && policy1.Threshold < policy2.Threshold {
+				return fmt.Errorf("invalid policy hierarchy: environment '%s' (threshold %f) must be >= '%s' (threshold %f)", name1, policy1.Threshold, name2, policy2.Threshold)
+			}
 		}
 	}
 

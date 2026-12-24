@@ -1,0 +1,13 @@
+{
+  "issues": [
+    {
+      "key": "sonar-build_123_27-low-0",
+      "rule": "squid:S3004",
+      "severity": "MINOR",
+      "component": "src/main/App.ts",
+      "message": "Low SAST issue [EXPLOITABLE: false]",
+      "type": "VULNERABILITY",
+      "line": 300
+    }
+  ]
+}

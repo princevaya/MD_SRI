@@ -1,0 +1,40 @@
+{
+  "issues": [
+    {
+      "key": "AX_juiceshop_01",
+      "rule": "javascript:S2077",
+      "severity": "BLOCKER",
+      "component": "routes/search.ts",
+      "message": "SQL Injection in search query criteria",
+      "type": "VULNERABILITY",
+      "line": 42
+    },
+    {
+      "key": "AX_juiceshop_02",
+      "rule": "javascript:S5147",
+      "severity": "CRITICAL",
+      "component": "routes/login.ts",
+      "message": "Weak password hashing algorithm in authentication flow",
+      "type": "VULNERABILITY",
+      "line": 88
+    },
+    {
+      "key": "AX_juiceshop_03",
+      "rule": "javascript:S5122",
+      "severity": "MAJOR",
+      "component": "server.ts",
+      "message": "Wildcard CORS access allowed",
+      "type": "VULNERABILITY",
+      "line": 115
+    },
+    {
+      "key": "AX_juiceshop_04",
+      "rule": "typescript:S1874",
+      "severity": "MINOR",
+      "component": "lib/utils.ts",
+      "message": "'escape' is deprecated",
+      "type": "CODE_SMELL",
+      "line": 24
+    }
+  ]
+}

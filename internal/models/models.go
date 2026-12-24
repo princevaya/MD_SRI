@@ -25,14 +25,22 @@ const (
 
 // Finding represents a single security finding in a generic way
 type Finding struct {
-	ID                 string   `json:"id"`
-	Title              string   `json:"title"`
-	Description        string   `json:"description"`
-	Severity           Severity `json:"severity"`
-	NumericSeverity    float64  `json:"numeric_severity"`
-	SeverityMultiplier float64  `json:"severity_multiplier"`
-	Component          string   `json:"component"`
-	Source             string   `json:"source"` // File path or package reference
+	ID                   string   `json:"id"`
+	Title                string   `json:"title"`
+	Description          string   `json:"description"`
+	Severity             Severity `json:"severity"`
+	NumericSeverity      float64  `json:"numeric_severity"`
+	SeverityMultiplier   float64  `json:"severity_multiplier"`
+	Component            string   `json:"component"`
+	Source               string   `json:"source"` // File path or package reference
+	Scanner              string   `json:"scanner"`
+	Package              string   `json:"package"`
+	Version              string   `json:"version"`
+	ComponentPath        string   `json:"component_path"`
+	ArtifactIdentity     string   `json:"artifact_identity"`
+	Location             string   `json:"location"`
+	Fingerprint          string   `json:"fingerprint"`
+	ContributingScanners []string `json:"contributing_scanners"`
 }
 
 // SeverityCounts maps severity levels to their respective counts
@@ -91,15 +99,18 @@ type DefaultNumericSeverities struct {
 }
 
 type Config struct {
-	SeverityWeights          SeverityWeights          `yaml:"severity_weights"`
-	CategoryWeights          CategoryWeights          `yaml:"category_weights"`
-	Environments             map[string]EnvPolicy     `yaml:"environments"`
-	VetoPolicies             VetoPolicies         `yaml:"veto_policies"`
-	SlackWebhookURL          string                   `yaml:"slack_webhook_url"`
-	SlackEnabled             bool                     `yaml:"slack_enabled"`
-	SeverityBoundaries       SeverityBoundaries       `yaml:"severity_boundaries"`
-	DefaultNumericSeverities DefaultNumericSeverities `yaml:"default_numeric_severities"`
-	RequiredScanDimensions   []string                 `yaml:"required_scan_dimensions"`
+	SeverityWeights              SeverityWeights          `yaml:"severity_weights"`
+	CategoryWeights              CategoryWeights          `yaml:"category_weights"`
+	Environments                 map[string]EnvPolicy     `yaml:"environments"`
+	VetoPolicies                 VetoPolicies             `yaml:"veto_policies"`
+	SlackWebhookURL              string                   `yaml:"slack_webhook_url"`
+	SlackEnabled                 bool                     `yaml:"slack_enabled"`
+	SeverityBoundaries           SeverityBoundaries       `yaml:"severity_boundaries"`
+	DefaultNumericSeverities     DefaultNumericSeverities `yaml:"default_numeric_severities"`
+	RequiredScanDimensions       []string                 `yaml:"required_scan_dimensions"`
+	AllowEmptyRequiredDimensions bool                     `yaml:"allow_empty_required_dimensions"`
+	PolicyVersion                string                   `yaml:"policy_version"`
+	EnforceImmutableDigests      bool                     `yaml:"enforce_immutable_digests"`
 }
 
 // CalculationDetails holds step-by-step scoring logs
@@ -133,4 +144,8 @@ type EvaluationResult struct {
 	Metrics            MetricsSummary        `json:"metrics"`
 	ExecutionTimeMs    int64                 `json:"execution_time_ms"`
 	ScanStatus         map[string]ScanStatus `json:"scan_status"`
+	PolicyVersion      string                `json:"policy_version"`
+	LOC                float64               `json:"loc"`
+	DependenciesCount  float64               `json:"dependencies_count"`
+	ContainersCount    float64               `json:"containers_count"`
 }
